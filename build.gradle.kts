@@ -12,6 +12,7 @@ val jsonVersion = "1.1.4"
 val kotlinxBenchmarkVersion = "0.4.13"
 val kotlinxCoroutinesVersion = "1.10.1"
 val loggingVersion = "2.0.3"
+val kotestVersion = "5.9.1"
 val mockkVersion = "1.13.16"
 val okioVersion = "3.10.2"
 val semverVersion = "2.0.0"
@@ -54,7 +55,9 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(project(":test-fixtures"))
+            implementation("io.kotest:kotest-property:$kotestVersion")
             implementation("io.mockk:mockk:$mockkVersion")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$kotlinxCoroutinesVersion")
             implementation(kotlin("test"))
         }
         val commonBenchmarks by creating {
