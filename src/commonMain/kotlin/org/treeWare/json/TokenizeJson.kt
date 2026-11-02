@@ -224,16 +224,26 @@ private fun parseInteger(tokenizeState: TokenizeState) {
     parseDigits(tokenizeState)
 }
 
+// A peek past end-of-input means the optional number part is absent, not an
+// error: reaching EOF here must fall through to the token yield below (and the
+// trailing skipWs in parseElement will then raise the EOF that cleanly ends
+// the token stream). Required digits still fail via parseDigits below.
+private fun peekOrNull(tokenizeState: TokenizeState): Int? = try {
+    tokenizeState.tokenBuilder.peekUtf8CodePoint()
+} catch (_: EOFException) {
+    null
+}
+
 private fun parseDigits(tokenizeState: TokenizeState) {
     val isDigit = parseDigit(tokenizeState)
     if (!isDigit) {
-        tokenizeState.tokenBuilder.discardPeekedUtf8CodePoint()
+        if (tokenizeState.tokenBuilder.hasPeekedUtf8CodePoint()) tokenizeState.tokenBuilder.discardPeekedUtf8CodePoint()
         tokenizeState.tokenBuilder.throwException("Expected digit")
     }
     while (true) if (!parseDigit(tokenizeState)) break
 }
 
-private fun parseDigit(tokenizeState: TokenizeState): Boolean = when (tokenizeState.tokenBuilder.peekUtf8CodePoint()) {
+private fun parseDigit(tokenizeState: TokenizeState): Boolean = when (peekOrNull(tokenizeState)) {
     in '0'.code..'9'.code -> {
         tokenizeState.tokenBuilder.appendUtf8CodePointToToken(tokenizeState.tokenBuilder.readUtf8CodePoint())
         true
@@ -242,7 +252,7 @@ private fun parseDigit(tokenizeState: TokenizeState): Boolean = when (tokenizeSt
 }
 
 private fun parseFraction(tokenizeState: TokenizeState) {
-    when (tokenizeState.tokenBuilder.peekUtf8CodePoint()) {
+    when (peekOrNull(tokenizeState)) {
         '.'.code -> {
             tokenizeState.tokenBuilder.appendUtf8CodePointToToken(tokenizeState.tokenBuilder.readUtf8CodePoint())
             parseDigits(tokenizeState)
@@ -252,7 +262,7 @@ private fun parseFraction(tokenizeState: TokenizeState) {
 }
 
 private fun parseExponent(tokenizeState: TokenizeState) {
-    when (tokenizeState.tokenBuilder.peekUtf8CodePoint()) {
+    when (peekOrNull(tokenizeState)) {
         'E'.code, 'e'.code -> {
             tokenizeState.tokenBuilder.appendUtf8CodePointToToken(tokenizeState.tokenBuilder.readUtf8CodePoint())
             parseSign(tokenizeState)
@@ -263,7 +273,7 @@ private fun parseExponent(tokenizeState: TokenizeState) {
 }
 
 private fun parseSign(tokenizeState: TokenizeState) {
-    when (tokenizeState.tokenBuilder.peekUtf8CodePoint()) {
+    when (peekOrNull(tokenizeState)) {
         '+'.code, '-'.code -> tokenizeState.tokenBuilder.appendUtf8CodePointToToken(tokenizeState.tokenBuilder.readUtf8CodePoint())
         else -> {}
     }

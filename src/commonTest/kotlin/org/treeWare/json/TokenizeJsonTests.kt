@@ -133,6 +133,13 @@ internal class TokenizeJsonTests {
     }
 
     @Test
+    fun must_tokenize_bare_integer_value_at_end_of_input() {
+        val json = "123"
+        val expected = listOf(ImmutableJsonToken(JsonTokenType.VALUE_NUMBER, "123", 1, 1, 1))
+        testSuccess(json, expected)
+    }
+
+    @Test
     fun must_tokenize_decimal_value() {
         val json = "\t123.45  \n"
         val expected = listOf(ImmutableJsonToken(JsonTokenType.VALUE_NUMBER, "123.45", 1, 5, 2))

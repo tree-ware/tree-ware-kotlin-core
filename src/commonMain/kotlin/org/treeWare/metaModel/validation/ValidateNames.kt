@@ -4,8 +4,8 @@ import org.lighthousegames.logging.logging
 import org.treeWare.metaModel.*
 import org.treeWare.model.core.*
 
-private val PACKAGE_NAME_REGEX = Regex("^[a-z0-9_.]*$")
-private val ELEMENT_NAME_REGEX = Regex("^[a-z0-9_]*$")
+internal val PACKAGE_NAME_REGEX = Regex("^[a-z0-9_.]*$")
+internal val ELEMENT_NAME_REGEX = Regex("^[a-z0-9_]*$")
 
 /**
  * Validates the names in the meta-model.
