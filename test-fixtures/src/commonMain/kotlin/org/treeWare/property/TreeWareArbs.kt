@@ -4,8 +4,6 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.Codepoint
 import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.string
-import org.treeWare.metaModel.validation.ELEMENT_NAME_REGEX
-import org.treeWare.metaModel.validation.PACKAGE_NAME_REGEX
 
 /**
  * Generators for tree-ware domain values.
