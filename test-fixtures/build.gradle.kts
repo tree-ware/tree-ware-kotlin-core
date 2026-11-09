@@ -1,3 +1,4 @@
+val kotestVersion = "5.9.1"
 val log4j2Version = "2.19.0"
 val mockkVersion = "1.13.16"
 
@@ -26,6 +27,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":"))
+            implementation("io.kotest:kotest-property:$kotestVersion")
             implementation("io.mockk:mockk:$mockkVersion")
             implementation(kotlin("test"))
         }
