@@ -20,19 +20,7 @@ private fun addressBookTrees(config: ModelTreeConfig = ModelTreeConfig()): Arb<M
 private fun encode(tree: MutableEntityModel): String =
     getEncodedJsonString(tree, EncodePasswords.NONE)
 
-private fun decodeClean(json: String) {
-    val fresh = MutableEntityModel(addressBookRootEntityMeta, null)
-    decodeJsonStringIntoEntity(json, entity = fresh)
-}
-
 class RandomModelTreeProperties {
-    @Test
-    fun `generated trees decode without errors`() = runTest {
-        checkAll(iterations = 10, addressBookTrees()) { tree ->
-            decodeClean(encode(tree))
-        }
-    }
-
     @Test
     fun `generated trees survive an encode decode round-trip`() = runTest {
         checkAll(iterations = 10, addressBookTrees()) { tree ->
@@ -44,9 +32,12 @@ class RandomModelTreeProperties {
     }
 
     @Test
-    fun `generated trees with associations decode without errors`() = runTest {
+    fun `generated trees with associations survive an encode decode round-trip`() = runTest {
         checkAll(iterations = 5, addressBookTrees(ModelTreeConfig(includeAssociations = true))) { tree ->
-            decodeClean(encode(tree))
+            val json = encode(tree)
+            val fresh = MutableEntityModel(addressBookRootEntityMeta, null)
+            decodeJsonStringIntoEntity(json, entity = fresh)
+            assertEquals(json, encode(fresh))
         }
     }
 
