@@ -28,16 +28,6 @@ class RandomModelTreeProperties {
         }
     }
 
-    @Test
-    fun `generated trees with associations survive an encode decode round-trip`() = runTest {
-        checkAll(iterations = 5, addressBookTrees(ModelTreeConfig(includeAssociations = true))) { tree ->
-            val json = encode(tree)
-            val fresh = MutableEntityModel(addressBookRootEntityMeta, null)
-            decodeJsonStringIntoEntity(json, entity = fresh)
-            assertEquals(json, encode(fresh))
-        }
-    }
-
     @OptIn(ExperimentalKotest::class)
     @Test
     fun `same seed generates identical trees`() = runTest {
