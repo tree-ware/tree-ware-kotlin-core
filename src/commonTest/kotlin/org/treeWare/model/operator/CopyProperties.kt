@@ -4,9 +4,9 @@ import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.boolean
 import kotlinx.coroutines.test.runTest
-import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.model.core.MutableElementModel
 import org.treeWare.model.core.MutableEntityModel
+import org.treeWare.model.copyOf
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.getEncodedJsonString
 import org.treeWare.model.random.addressBookTrees
@@ -16,18 +16,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun copyTree(tree: MutableEntityModel): MutableEntityModel {
-    val clone = addressBookRootEntityFactory(null)
-    copy(tree, clone)
-    return clone
-}
-
 class CopyProperties {
     @Test
     fun `copy produces an equal tree`() = runTest {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
-                val clone = copyTree(tree)
+                val clone = copyOf(tree)
                 assertTrue(equals(tree, clone))
                 assertTrue(equals(clone, tree))
             }
@@ -38,7 +32,7 @@ class CopyProperties {
     fun `copy preserves encoded JSON`() = runTest {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
-                val clone = copyTree(tree)
+                val clone = copyOf(tree)
                 assertEquals(
                     getEncodedJsonString(tree, EncodePasswords.ALL),
                     getEncodedJsonString(clone, EncodePasswords.ALL)
@@ -51,8 +45,8 @@ class CopyProperties {
     fun `copy of a copy is equal to the original`() = runTest {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 10, addressBookTrees(includeAssociations)) { tree ->
-                val first = copyTree(tree)
-                val second = copyTree(first)
+                val first = copyOf(tree)
+                val second = copyOf(first)
                 assertTrue(equals(tree, first))
                 assertTrue(equals(first, second))
                 assertTrue(equals(tree, second))
@@ -66,7 +60,7 @@ class CopyProperties {
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
                 if (tree.isEmpty()) return@checkAll
                 val originalJson = getEncodedJsonString(tree, EncodePasswords.ALL)
-                val clone = copyTree(tree)
+                val clone = copyOf(tree)
                 clone.detachAllFields()
                 assertTrue(clone.isEmpty())
                 // The original is unchanged by mutating the copy.
@@ -82,7 +76,7 @@ class CopyProperties {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
                 if (tree.isEmpty()) return@checkAll
-                val clone = copyTree(tree)
+                val clone = copyOf(tree)
                 val cloneJson = getEncodedJsonString(clone, EncodePasswords.ALL)
                 tree.detachAllFields()
                 assertTrue(tree.isEmpty())
@@ -98,7 +92,7 @@ class CopyProperties {
     fun `copy preserves emptiness`() = runTest {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
-                val clone = copyTree(tree)
+                val clone = copyOf(tree)
                 assertEquals(tree.isEmpty(), clone.isEmpty())
             }
         }
