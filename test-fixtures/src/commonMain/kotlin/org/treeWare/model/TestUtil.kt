@@ -144,6 +144,8 @@ fun getEncodedJsonString(
     return buffer.readUtf8()
 }
 
+val emptyAddressBookTree: EntityModel = addressBookRootEntityFactory(null)
+
 /** Returns a copy of [tree] made with the `copy()` operator. */
 fun copyOf(tree: MutableEntityModel): MutableEntityModel {
     val clone = addressBookRootEntityFactory(null)
