@@ -12,6 +12,3 @@ import org.treeWare.model.core.MutableEntityModel
  */
 fun addressBookTrees(config: ModelTreeConfig = ModelTreeConfig()): Arb<MutableEntityModel> =
     Arb.modelTree(::addressBookRootEntityFactory, config)
-
-fun addressBookTrees(includeAssociations: Boolean): Arb<MutableEntityModel> =
-    addressBookTrees(ModelTreeConfig(includeAssociations = includeAssociations))

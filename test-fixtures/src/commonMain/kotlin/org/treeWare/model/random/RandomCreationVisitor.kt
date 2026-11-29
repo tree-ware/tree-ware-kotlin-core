@@ -104,7 +104,12 @@ class RandomCreationVisitor(val policy: ModelTreePolicy) : AbstractLeader1Mutabl
         getFieldNames(entityMeta).forEach { fieldName ->
             val fieldMeta = getFieldMeta(entityMeta, fieldName)
             if (isAssociationFieldMeta(fieldMeta)) {
-                linkAssociation(instance, fieldMeta)
+                // Like any other field: required associations always populate,
+                // optional ones follow the policy, so randomness covers both
+                // presence and absence over time.
+                if (isUnconditionallyRequiredFieldMeta(fieldMeta) || policy.includeOptionalField(fieldMeta)) {
+                    linkAssociation(instance, fieldMeta)
+                }
                 return@forEach
             }
             val field = instance.getField(fieldName) ?: return@forEach

@@ -27,7 +27,7 @@ fun Arb.Companion.modelTree(
     val visitor = RandomCreationVisitor(RandomModelTreePolicy(rs.random))
     val root = rootFactory(null)
     mutableCreationForEach(root, CreationConfig(config.maxDepth, config.maxSetSize), visitor)
-    if (config.includeAssociations) visitor.populateAssociations(root)
+    visitor.populateAssociations(root)
     root
 }
 
