@@ -10,6 +10,7 @@ import org.treeWare.model.core.MutableFieldModel
 import org.treeWare.model.core.MutablePrimitiveModel
 import org.treeWare.model.core.MutableSingleFieldModel
 import org.treeWare.model.core.isKeyField
+import org.treeWare.model.copyOf
 import org.treeWare.model.random.addressBookTrees
 import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
 import org.treeWare.model.traversal.TraversalAction
@@ -20,12 +21,6 @@ import kotlin.test.assertTrue
 
 private fun diff(old: MutableEntityModel, new: MutableEntityModel): DifferenceModels =
     difference(old, new, ::addressBookRootEntityFactory)
-
-private fun copyOf(tree: MutableEntityModel): MutableEntityModel {
-    val clone = addressBookRootEntityFactory(null)
-    copy(tree, clone)
-    return clone
-}
 
 /**
  * Changes the first non-key primitive value in [tree] and returns `true` if

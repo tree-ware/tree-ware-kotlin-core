@@ -3,6 +3,7 @@ package org.treeWare.model
 import okio.Buffer
 import okio.BufferedSource
 import okio.buffer
+import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.metaModel.getResolvedRootMeta
 import org.treeWare.metaModel.newAddressBookMetaModel
 import org.treeWare.model.core.*
@@ -12,6 +13,7 @@ import org.treeWare.model.decoder.stateMachine.MultiAuxDecodingStateMachineFacto
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
 import org.treeWare.model.encoder.encodeJson
+import org.treeWare.model.operator.copy
 import org.treeWare.util.getFileSource
 import org.treeWare.util.readFile
 import kotlin.test.assertEquals
@@ -140,4 +142,11 @@ fun getEncodedJsonString(
     }
     assertTrue(isEncoded)
     return buffer.readUtf8()
+}
+
+/** Returns a copy of [tree] made with the `copy()` operator. */
+fun copyOf(tree: MutableEntityModel): MutableEntityModel {
+    val clone = addressBookRootEntityFactory(null)
+    copy(tree, clone)
+    return clone
 }
