@@ -5,21 +5,22 @@ import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.boolean
 import kotlinx.coroutines.test.runTest
 import org.treeWare.metaModel.addressBookRootEntityFactory
-import org.treeWare.model.core.MutableEntityModel
-import org.treeWare.model.core.MutableFieldModel
-import org.treeWare.model.core.MutablePrimitiveModel
-import org.treeWare.model.core.MutableSingleFieldModel
-import org.treeWare.model.core.isKeyField
 import org.treeWare.model.copyOf
+import org.treeWare.model.core.*
+import org.treeWare.model.emptyAddressBookTree
 import org.treeWare.model.random.addressBookTrees
 import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
 import org.treeWare.model.traversal.TraversalAction
 import org.treeWare.model.traversal.mutableForEach
+import org.treeWare.util.BigDecimal
+import org.treeWare.util.BigInteger
+import org.treeWare.util.toBigDecimal
+import org.treeWare.util.toBigInteger
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun diff(old: MutableEntityModel, new: MutableEntityModel): DifferenceModels =
+private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
     difference(old, new, ::addressBookRootEntityFactory)
 
 /**
@@ -36,38 +37,39 @@ private fun mutateFirstNonKeyPrimitive(tree: MutableEntityModel): Boolean {
 
 private class NonKeyPrimitiveMutator :
     AbstractLeader1MutableModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
-    private val fieldStack = ArrayDeque<MutableFieldModel>()
+    private var latestSingleField: MutableSingleFieldModel? = null
     var mutated = false
 
     override fun visitMutableSingleField(leaderField1: MutableSingleFieldModel): TraversalAction {
-        fieldStack.addFirst(leaderField1)
+        latestSingleField = leaderField1
         return TraversalAction.CONTINUE
     }
 
     override fun leaveMutableSingleField(leaderField1: MutableSingleFieldModel) {
-        fieldStack.removeFirst()
+        latestSingleField = null
     }
 
     override fun visitMutablePrimitive(leaderValue1: MutablePrimitiveModel): TraversalAction {
         if (mutated) return TraversalAction.CONTINUE
-        val field = fieldStack.firstOrNull() ?: return TraversalAction.CONTINUE
+        val field = latestSingleField ?: return TraversalAction.CONTINUE
         if (isKeyField(field)) return TraversalAction.CONTINUE
-        val mutatedValue = when (val current = leaderValue1.value) {
-            is String -> current + "_mutated"
-            is Boolean -> !current
-            is Byte -> (current + 1).toByte()
-            is Short -> (current + 1).toShort()
-            is Int -> current + 1
-            is Long -> current + 1L
-            is UByte -> (current + 1u).toUByte()
-            is UShort -> (current + 1u).toUShort()
-            is UInt -> current + 1u
-            is ULong -> current + 1u
-            is Float -> current + 1f
-            is Double -> current + 1.0
-            else -> return TraversalAction.CONTINUE
+        when (val current = leaderValue1.value) {
+            is String -> leaderValue1.value = current + "_mutated"
+            is Boolean -> leaderValue1.value = !current
+            is Byte -> leaderValue1.value = (current + 1).toByte()
+            is Short -> leaderValue1.value = (current + 1).toShort()
+            is Int -> leaderValue1.value = current + 1
+            is Long -> leaderValue1.value = current + 1L
+            is UByte -> leaderValue1.value = (current + 1u).toUByte()
+            is UShort -> leaderValue1.value = (current + 1u).toUShort()
+            is UInt -> leaderValue1.value = current + 1u
+            is ULong -> leaderValue1.value = current + 1u
+            is Float -> leaderValue1.value = current + 1f
+            is Double -> leaderValue1.value = current + 1.0
+            is ByteArray -> leaderValue1.value = current + 1.toByte()
+            is BigInteger -> leaderValue1.value = toBigInteger(current.toString() + "1")
+            is BigDecimal -> leaderValue1.value = toBigDecimal(current.toString() + "1")
         }
-        leaderValue1.value = mutatedValue
         mutated = true
         return TraversalAction.ABORT_TREE
     }
@@ -141,9 +143,7 @@ class DifferenceProperties {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
                 if (tree.isEmpty()) return@checkAll
-                val emptied = copyOf(tree)
-                emptied.detachAllFields()
-                val differenceModels = diff(tree, emptied)
+                val differenceModels = diff(tree, emptyAddressBookTree)
                 assertTrue(differenceModels.createModel.isEmpty())
                 assertTrue(differenceModels.updateModel.isEmpty())
                 assertTrue(equals(differenceModels.deleteModel, tree))
@@ -157,8 +157,7 @@ class DifferenceProperties {
         checkAll(Exhaustive.boolean()) { includeAssociations ->
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
                 if (tree.isEmpty()) return@checkAll
-                val empty = addressBookRootEntityFactory(null)
-                val differenceModels = diff(empty, tree)
+                val differenceModels = diff(emptyAddressBookTree, tree)
                 assertTrue(differenceModels.deleteModel.isEmpty())
                 assertTrue(differenceModels.updateModel.isEmpty())
                 assertTrue(equals(differenceModels.createModel, tree))
@@ -173,13 +172,38 @@ class DifferenceProperties {
             checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
                 if (tree.fields.isEmpty()) return@checkAll
                 val clone = copyOf(tree)
-                clone.detachField(clone.fields.values.first())
+                val detachedField = clone.fields.values.first()
+                clone.detachField(detachedField)
+                assertFalse(equals(tree, clone))
                 val differenceModels = diff(tree, clone)
                 assertTrue(differenceModels.createModel.isEmpty())
                 assertTrue(differenceModels.updateModel.isEmpty())
                 assertFalse(differenceModels.deleteModel.isEmpty())
                 assertTrue(differenceModels.isDifferent())
+                val deleteFields = differenceModels.deleteModel.fields
+                assertTrue(deleteFields.size == 1)
+                assertTrue(equals(deleteFields.values.first(), detachedField))
+            }
+        }
+    }
+
+    @Test
+    fun `attaching a field appears only in the create model`() = runTest {
+        checkAll(Exhaustive.boolean()) { includeAssociations ->
+            checkAll(iterations = 20, addressBookTrees(includeAssociations)) { tree ->
+                if (tree.fields.isEmpty()) return@checkAll
+                val clone = copyOf(tree)
+                val detachedField = clone.fields.values.first()
+                clone.detachField(detachedField)
                 assertFalse(equals(tree, clone))
+                val differenceModels = diff(clone, tree)
+                assertTrue(differenceModels.deleteModel.isEmpty())
+                assertTrue(differenceModels.updateModel.isEmpty())
+                assertFalse(differenceModels.createModel.isEmpty())
+                assertTrue(differenceModels.isDifferent())
+                val createFields = differenceModels.createModel.fields
+                assertTrue(createFields.size == 1)
+                assertTrue(equals(createFields.values.first(), detachedField))
             }
         }
     }
@@ -191,12 +215,28 @@ class DifferenceProperties {
                 if (tree.isEmpty()) return@checkAll
                 val clone = copyOf(tree)
                 if (!mutateFirstNonKeyPrimitive(clone)) return@checkAll
-                val differenceModels = diff(tree, clone)
-                assertTrue(differenceModels.createModel.isEmpty())
-                assertTrue(differenceModels.deleteModel.isEmpty())
-                assertFalse(differenceModels.updateModel.isEmpty())
-                assertTrue(differenceModels.isDifferent())
                 assertFalse(equals(tree, clone))
+                val forward = diff(tree, clone)
+                assertTrue(forward.createModel.isEmpty())
+                assertTrue(forward.deleteModel.isEmpty())
+                assertFalse(forward.updateModel.isEmpty())
+                assertTrue(forward.isDifferent())
+                // The update model must contain only the changed primitive (with
+                // the new value) along its ancestor path: re-diffing the
+                // backward update model (old value) against the forward update
+                // model (new value) must therefore reproduce the forward update
+                // model exactly.
+                val backward = diff(clone, tree)
+                assertTrue(backward.createModel.isEmpty())
+                assertTrue(backward.deleteModel.isEmpty())
+                assertFalse(backward.updateModel.isEmpty())
+                assertTrue(backward.isDifferent())
+                val updateDiffs = diff(backward.updateModel, forward.updateModel)
+                assertTrue(updateDiffs.createModel.isEmpty())
+                assertTrue(updateDiffs.deleteModel.isEmpty())
+                assertFalse(updateDiffs.updateModel.isEmpty())
+                assertTrue(updateDiffs.isDifferent())
+                assertTrue(equals(forward.updateModel, updateDiffs.updateModel))
             }
         }
     }
