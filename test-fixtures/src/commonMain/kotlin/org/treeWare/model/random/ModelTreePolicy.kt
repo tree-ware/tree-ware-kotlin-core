@@ -1,13 +1,14 @@
 package org.treeWare.model.random
 
 import org.treeWare.model.core.EntityModel
+import org.treeWare.model.traversal.mutableCreationForEach
 import kotlin.random.Random
 
 /**
  * Policy decisions for model-tree generation, separated from the tree-walking mechanics.
  *
- * The walker ([GenerationState]) owns traversal: which entity meta to visit, key synthesis,
- * depth budget, and association linking. The policy owns data decisions: whether optional
+ * The walker ([mutableCreationForEach]) owns traversal: which entity meta to visit, composition
+ * recursion, set repetition, depth budget, and key synthesis. The policy owns data decisions: whether optional
  * fields appear, set sizes, and scalar values. This mirrors the `forEach`+visitor
  * combinations used elsewhere: the walk is fixed, the policy varies.
  *

@@ -11,11 +11,13 @@ import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.getEncodedJsonString
+import org.treeWare.model.traversal.setSizeRange
+import org.treeWare.model.traversal.stringLengthRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private fun addressBookTrees(config: ModelTreeConfig = ModelTreeConfig()): Arb<MutableEntityModel> =
-    Arb.modelTree(addressBookRootEntityMeta, ::addressBookRootEntityFactory, config)
+    Arb.modelTree(::addressBookRootEntityFactory, config)
 
 private fun encode(tree: MutableEntityModel): String =
     getEncodedJsonString(tree, EncodePasswords.NONE)
