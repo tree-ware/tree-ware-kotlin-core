@@ -14,8 +14,15 @@ import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
 import org.treeWare.model.encoder.encodeJson
 import org.treeWare.model.operator.copy
+import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
+import org.treeWare.model.traversal.TraversalAction
+import org.treeWare.model.traversal.mutableForEach
+import org.treeWare.util.BigDecimal
+import org.treeWare.util.BigInteger
 import org.treeWare.util.getFileSource
 import org.treeWare.util.readFile
+import org.treeWare.util.toBigDecimal
+import org.treeWare.util.toBigInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -151,4 +158,51 @@ fun copyOf(tree: MutableEntityModel): MutableEntityModel {
     val clone = addressBookRootEntityFactory(null)
     copy(tree, clone)
     return clone
+}
+
+/** Returns `true` if a value was mutated. */
+fun mutateFirstNonKeyPrimitive(tree: MutableEntityModel): Boolean {
+    val mutator = NonKeyPrimitiveMutator()
+    mutableForEach(tree, mutator, false)
+    return mutator.mutated
+}
+
+private class NonKeyPrimitiveMutator :
+    AbstractLeader1MutableModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+    private var latestSingleField: MutableSingleFieldModel? = null
+    var mutated = false
+
+    override fun visitMutableSingleField(leaderField1: MutableSingleFieldModel): TraversalAction {
+        latestSingleField = leaderField1
+        return TraversalAction.CONTINUE
+    }
+
+    override fun leaveMutableSingleField(leaderField1: MutableSingleFieldModel) {
+        latestSingleField = null
+    }
+
+    override fun visitMutablePrimitive(leaderValue1: MutablePrimitiveModel): TraversalAction {
+        if (mutated) return TraversalAction.CONTINUE
+        val field = latestSingleField ?: return TraversalAction.CONTINUE
+        if (isKeyField(field)) return TraversalAction.CONTINUE
+        when (val current = leaderValue1.value) {
+            is String -> leaderValue1.value = current + "_mutated"
+            is Boolean -> leaderValue1.value = !current
+            is Byte -> leaderValue1.value = (current + 1).toByte()
+            is Short -> leaderValue1.value = (current + 1).toShort()
+            is Int -> leaderValue1.value = current + 1
+            is Long -> leaderValue1.value = current + 1L
+            is UByte -> leaderValue1.value = (current + 1u).toUByte()
+            is UShort -> leaderValue1.value = (current + 1u).toUShort()
+            is UInt -> leaderValue1.value = current + 1u
+            is ULong -> leaderValue1.value = current + 1u
+            is Float -> leaderValue1.value = current + 1f
+            is Double -> leaderValue1.value = current + 1.0
+            is ByteArray -> leaderValue1.value = current + 1.toByte()
+            is BigInteger -> leaderValue1.value = toBigInteger(current.toString() + "1")
+            is BigDecimal -> leaderValue1.value = toBigDecimal(current.toString() + "1")
+        }
+        mutated = true
+        return TraversalAction.ABORT_TREE
+    }
 }

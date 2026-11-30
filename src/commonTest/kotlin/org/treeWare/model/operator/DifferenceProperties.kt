@@ -6,72 +6,14 @@ import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
 import org.treeWare.model.emptyAddressBookTree
+import org.treeWare.model.mutateFirstNonKeyPrimitive
 import org.treeWare.model.random.addressBookTrees
-import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
-import org.treeWare.model.traversal.TraversalAction
-import org.treeWare.model.traversal.mutableForEach
-import org.treeWare.util.BigDecimal
-import org.treeWare.util.BigInteger
-import org.treeWare.util.toBigDecimal
-import org.treeWare.util.toBigInteger
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
     difference(old, new, ::addressBookRootEntityFactory)
-
-/**
- * Changes the first non-key primitive value in [tree] and returns `true` if
- * such a value was found. Key values are left alone so set-element identity
- * (and therefore create/delete classification) is unaffected: only an update
- * should result.
- */
-private fun mutateFirstNonKeyPrimitive(tree: MutableEntityModel): Boolean {
-    val mutator = NonKeyPrimitiveMutator()
-    mutableForEach(tree, mutator, false)
-    return mutator.mutated
-}
-
-private class NonKeyPrimitiveMutator :
-    AbstractLeader1MutableModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
-    private var latestSingleField: MutableSingleFieldModel? = null
-    var mutated = false
-
-    override fun visitMutableSingleField(leaderField1: MutableSingleFieldModel): TraversalAction {
-        latestSingleField = leaderField1
-        return TraversalAction.CONTINUE
-    }
-
-    override fun leaveMutableSingleField(leaderField1: MutableSingleFieldModel) {
-        latestSingleField = null
-    }
-
-    override fun visitMutablePrimitive(leaderValue1: MutablePrimitiveModel): TraversalAction {
-        if (mutated) return TraversalAction.CONTINUE
-        val field = latestSingleField ?: return TraversalAction.CONTINUE
-        if (isKeyField(field)) return TraversalAction.CONTINUE
-        when (val current = leaderValue1.value) {
-            is String -> leaderValue1.value = current + "_mutated"
-            is Boolean -> leaderValue1.value = !current
-            is Byte -> leaderValue1.value = (current + 1).toByte()
-            is Short -> leaderValue1.value = (current + 1).toShort()
-            is Int -> leaderValue1.value = current + 1
-            is Long -> leaderValue1.value = current + 1L
-            is UByte -> leaderValue1.value = (current + 1u).toUByte()
-            is UShort -> leaderValue1.value = (current + 1u).toUShort()
-            is UInt -> leaderValue1.value = current + 1u
-            is ULong -> leaderValue1.value = current + 1u
-            is Float -> leaderValue1.value = current + 1f
-            is Double -> leaderValue1.value = current + 1.0
-            is ByteArray -> leaderValue1.value = current + 1.toByte()
-            is BigInteger -> leaderValue1.value = toBigInteger(current.toString() + "1")
-            is BigDecimal -> leaderValue1.value = toBigDecimal(current.toString() + "1")
-        }
-        mutated = true
-        return TraversalAction.ABORT_TREE
-    }
-}
 
 class DifferenceProperties {
     @Test

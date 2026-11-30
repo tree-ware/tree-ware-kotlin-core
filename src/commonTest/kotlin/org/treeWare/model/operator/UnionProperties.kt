@@ -5,14 +5,9 @@ import kotlinx.coroutines.test.runTest
 import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
+import org.treeWare.model.emptyAddressBookTree
+import org.treeWare.model.mutateFirstNonKeyPrimitive
 import org.treeWare.model.random.addressBookTrees
-import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
-import org.treeWare.model.traversal.TraversalAction
-import org.treeWare.model.traversal.mutableForEach
-import org.treeWare.util.BigDecimal
-import org.treeWare.util.BigInteger
-import org.treeWare.util.toBigDecimal
-import org.treeWare.util.toBigInteger
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -26,59 +21,36 @@ private fun unionOf(trees: List<EntityModel>): MutableEntityModel {
 private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
     difference(old, new, ::addressBookRootEntityFactory)
 
-/**
- * Changes the first non-key primitive value in [tree] and returns `true` if
- * such a value was found. Key values are left alone so set-element identity
- * (and therefore set-element matching in `union`) is unaffected: only the
- * conflicting value should change.
- */
-private fun mutateFirstNonKeyPrimitive(tree: MutableEntityModel): Boolean {
-    val mutator = UnionNonKeyPrimitiveMutator()
-    mutableForEach(tree, mutator, false)
-    return mutator.mutated
-}
-
-private class UnionNonKeyPrimitiveMutator :
-    AbstractLeader1MutableModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
-    private var latestSingleField: MutableSingleFieldModel? = null
-    var mutated = false
-
-    override fun visitMutableSingleField(leaderField1: MutableSingleFieldModel): TraversalAction {
-        latestSingleField = leaderField1
-        return TraversalAction.CONTINUE
-    }
-
-    override fun leaveMutableSingleField(leaderField1: MutableSingleFieldModel) {
-        latestSingleField = null
-    }
-
-    override fun visitMutablePrimitive(leaderValue1: MutablePrimitiveModel): TraversalAction {
-        if (mutated) return TraversalAction.CONTINUE
-        val field = latestSingleField ?: return TraversalAction.CONTINUE
-        if (isKeyField(field)) return TraversalAction.CONTINUE
-        when (val current = leaderValue1.value) {
-            is String -> leaderValue1.value = current + "_mutated"
-            is Boolean -> leaderValue1.value = !current
-            is Byte -> leaderValue1.value = (current + 1).toByte()
-            is Short -> leaderValue1.value = (current + 1).toShort()
-            is Int -> leaderValue1.value = current + 1
-            is Long -> leaderValue1.value = current + 1L
-            is UByte -> leaderValue1.value = (current + 1u).toUByte()
-            is UShort -> leaderValue1.value = (current + 1u).toUShort()
-            is UInt -> leaderValue1.value = current + 1u
-            is ULong -> leaderValue1.value = current + 1u
-            is Float -> leaderValue1.value = current + 1f
-            is Double -> leaderValue1.value = current + 1.0
-            is ByteArray -> leaderValue1.value = current + 1.toByte()
-            is BigInteger -> leaderValue1.value = toBigInteger(current.toString() + "1")
-            is BigDecimal -> leaderValue1.value = toBigDecimal(current.toString() + "1")
-        }
-        mutated = true
-        return TraversalAction.ABORT_TREE
-    }
-}
-
 class UnionProperties {
+    // region monoid
+
+    @Test
+    fun `empty tree is an identity element`() = runTest {
+        checkAll(iterations = 20, addressBookTrees()) { tree ->
+            assertTrue(emptyAddressBookTree.isEmpty())
+            assertTrue(equals(unionOf(listOf(tree, emptyAddressBookTree)), tree))
+            assertTrue(equals(unionOf(listOf(emptyAddressBookTree, tree)), tree))
+        }
+    }
+
+    @Test
+    fun `union is associative`() = runTest {
+        checkAll(
+            iterations = 10,
+            addressBookTrees(),
+            addressBookTrees(),
+            addressBookTrees()
+        ) { first, second, third ->
+            val flat = unionOf(listOf(first, second, third))
+            val nestedFirst = unionOf(listOf(unionOf(listOf(first, second)), third))
+            assertTrue(equals(flat, nestedFirst))
+            val nestedLast = unionOf(listOf(first, unionOf(listOf(second, third))))
+            assertTrue(equals(flat, nestedLast))
+        }
+    }
+
+    // endregion
+
     @Test
     fun `union of a single tree equals the tree`() = runTest {
         checkAll(iterations = 20, addressBookTrees()) { tree ->
@@ -94,28 +66,22 @@ class UnionProperties {
             assertTrue(equals(unionOf(listOf(tree, copy)), tree))
             assertTrue(equals(unionOf(listOf(copy, tree)), tree))
         }
-    }
-
-    @Test
-    fun `empty tree is an identity element`() = runTest {
-        checkAll(iterations = 20, addressBookTrees()) { tree ->
-            val empty = addressBookRootEntityFactory(null)
-            assertTrue(empty.isEmpty())
-            assertTrue(equals(unionOf(listOf(tree, empty)), tree))
-            assertTrue(equals(unionOf(listOf(empty, tree)), tree))
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { first, second ->
+            val secondCopy = copyOf(second)
+            assertTrue(equals(unionOf(listOf(first, second)), unionOf(listOf(first, second, secondCopy))))
         }
     }
 
     @Test
     fun `union of two empty trees is empty`() {
-        val first = addressBookRootEntityFactory(null)
-        val second = addressBookRootEntityFactory(null)
-        assertTrue(first.isEmpty())
-        assertTrue(second.isEmpty())
-        val output = unionOf(listOf(first, second))
+        assertTrue(emptyAddressBookTree.isEmpty())
+        val output = unionOf(listOf(emptyAddressBookTree, emptyAddressBookTree))
         assertTrue(output.isEmpty())
-        assertTrue(equals(output, first))
-        assertTrue(equals(output, second))
+        assertTrue(equals(output, emptyAddressBookTree))
     }
 
     @Test
@@ -146,34 +112,6 @@ class UnionProperties {
             assertTrue(firstDiffs.deleteModel.isEmpty())
             val secondDiffs = diff(second, output)
             assertTrue(secondDiffs.deleteModel.isEmpty())
-        }
-    }
-
-    @Test
-    fun `nested unions flatten to a single union`() = runTest {
-        checkAll(
-            iterations = 10,
-            addressBookTrees(),
-            addressBookTrees(),
-            addressBookTrees()
-        ) { first, second, third ->
-            val flat = unionOf(listOf(first, second, third))
-            val nestedFirst = unionOf(listOf(unionOf(listOf(first, second)), third))
-            assertTrue(equals(flat, nestedFirst))
-            val nestedLast = unionOf(listOf(first, unionOf(listOf(second, third))))
-            assertTrue(equals(flat, nestedLast))
-        }
-    }
-
-    @Test
-    fun `repeating the last input does not change the result`() = runTest {
-        checkAll(
-            iterations = 20,
-            addressBookTrees(),
-            addressBookTrees()
-        ) { first, second ->
-            val secondCopy = copyOf(second)
-            assertTrue(equals(unionOf(listOf(first, second)), unionOf(listOf(first, second, secondCopy))))
         }
     }
 
