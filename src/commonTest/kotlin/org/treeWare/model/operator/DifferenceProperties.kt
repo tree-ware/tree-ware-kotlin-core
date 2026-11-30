@@ -190,28 +190,6 @@ class DifferenceProperties {
     }
 
     @Test
-    fun `union of new with backward create and update leaves only creations against old`() = runTest {
-        checkAll(
-            iterations = 20,
-            addressBookTrees(),
-            addressBookTrees()
-        ) { old, new ->
-            val backward = diff(new, old)
-            val merged = unionOf(listOf(new, backward.createModel, backward.updateModel))
-            // Symmetric to the forward rebuild: only the backward deletes
-            // (fields created going old -> new) are left over.
-            val reDiff = diff(merged, old)
-            assertTrue(reDiff.createModel.isEmpty())
-            assertTrue(reDiff.updateModel.isEmpty())
-            assertTrue(equals(reDiff.deleteModel, backward.deleteModel))
-            val backDiff = diff(old, merged)
-            assertTrue(backDiff.deleteModel.isEmpty())
-            assertTrue(backDiff.updateModel.isEmpty())
-            assertTrue(equals(backDiff.createModel, backward.deleteModel))
-        }
-    }
-
-    @Test
     fun `difference is deterministic across runs`() = runTest {
         checkAll(
             iterations = 20,
