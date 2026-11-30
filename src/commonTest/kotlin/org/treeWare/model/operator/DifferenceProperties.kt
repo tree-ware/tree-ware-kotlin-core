@@ -62,11 +62,7 @@ class DifferenceProperties {
             addressBookTrees(),
             addressBookTrees()
         ) { first, second ->
-            // Only the safe direction is asserted: difference() does not
-            // traverse associations while equals() does, so equal-looking
-            // differences need not imply inequality, but any reported
-            // difference is a real mismatch that equals() must also see.
-            if (diff(first, second).isDifferent()) assertFalse(equals(first, second))
+            assertTrue(diff(first, second).isDifferent() == !equals(first, second))
         }
     }
 
