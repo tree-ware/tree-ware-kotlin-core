@@ -15,6 +15,12 @@ import kotlin.test.assertTrue
 private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
     difference(old, new, ::addressBookRootEntityFactory)
 
+private fun unionOf(trees: List<EntityModel>): MutableEntityModel {
+    val output = addressBookRootEntityFactory(null)
+    union(trees, output)
+    return output
+}
+
 class DifferenceProperties {
     @Test
     fun `difference of a tree with itself finds nothing`() = runTest {
@@ -156,6 +162,52 @@ class DifferenceProperties {
             assertFalse(updateDiffs.updateModel.isEmpty())
             assertTrue(updateDiffs.isDifferent())
             assertTrue(equals(forward.updateModel, updateDiffs.updateModel))
+        }
+    }
+
+    @Test
+    fun `union of old with create and update leaves only deletions against new`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            val forward = diff(old, new)
+            // Last-writer-wins: update values overwrite the old values.
+            val merged = unionOf(listOf(old, forward.createModel, forward.updateModel))
+            // Union never removes fields, so the merged tree can only differ
+            // from the new tree by the deleted fields.
+            val reDiff = diff(merged, new)
+            assertTrue(reDiff.createModel.isEmpty())
+            assertTrue(reDiff.updateModel.isEmpty())
+            assertTrue(equals(reDiff.deleteModel, forward.deleteModel))
+            // The same leftover viewed from the other side.
+            val backDiff = diff(new, merged)
+            assertTrue(backDiff.deleteModel.isEmpty())
+            assertTrue(backDiff.updateModel.isEmpty())
+            assertTrue(equals(backDiff.createModel, forward.deleteModel))
+        }
+    }
+
+    @Test
+    fun `union of new with backward create and update leaves only creations against old`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            val backward = diff(new, old)
+            val merged = unionOf(listOf(new, backward.createModel, backward.updateModel))
+            // Symmetric to the forward rebuild: only the backward deletes
+            // (fields created going old -> new) are left over.
+            val reDiff = diff(merged, old)
+            assertTrue(reDiff.createModel.isEmpty())
+            assertTrue(reDiff.updateModel.isEmpty())
+            assertTrue(equals(reDiff.deleteModel, backward.deleteModel))
+            val backDiff = diff(old, merged)
+            assertTrue(backDiff.deleteModel.isEmpty())
+            assertTrue(backDiff.updateModel.isEmpty())
+            assertTrue(equals(backDiff.createModel, backward.deleteModel))
         }
     }
 
