@@ -119,11 +119,12 @@ class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>
         val regex = getRegexConstraint(fieldMeta)
         if (minSize == null && maxSize == null && regex == null) return TraversalAction.CONTINUE
 
+        // A null value is the deletion marker for a single field
+        // (produced by Difference#toSetRequest): it carries no value to
+        // constrain, so it is accepted here and handled by SetDelegates.
         val fieldPath = modelPathStack.peekModelPath()
         val primitive = field.value as PrimitiveModel?
-        if (primitive == null) {
-            errors.add(ElementModelError(fieldPath, "string values must not be null in set-requests"))
-        } else validateStringValue(fieldPath, primitive.value as String, minSize, maxSize, regex)
+        if (primitive != null) validateStringValue(fieldPath, primitive.value as String, minSize, maxSize, regex)
 
         return TraversalAction.CONTINUE
     }
@@ -152,8 +153,11 @@ class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>
     }
 
     private fun validateSingleAssociation(field: SingleFieldModel): TraversalAction {
-        val value = field.value as AssociationModel
-        val error = validateAssociation(value)
+        // A null value is the deletion marker for a single field
+        // (produced by Difference#toSetRequest): there is no path to validate,
+        // so it is accepted here and handled by SetDelegates.
+        val value = field.value as AssociationModel?
+        val error = value?.let { validateAssociation(it) }
         error?.also {
             val fieldPath = modelPathStack.peekModelPath()
             errors.add(ElementModelError(fieldPath, it))

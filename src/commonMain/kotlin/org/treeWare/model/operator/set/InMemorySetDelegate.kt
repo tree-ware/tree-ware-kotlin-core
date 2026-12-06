@@ -6,6 +6,8 @@ import org.treeWare.model.core.Keys
 import org.treeWare.model.core.MissingKeysException
 import org.treeWare.model.core.ModelElementType
 import org.treeWare.model.core.MutableEntityModel
+import org.treeWare.model.core.MutableFieldModel
+import org.treeWare.model.core.isAssociationField
 import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.core.MutableSingleFieldModel
 import org.treeWare.model.core.SingleFieldModel
@@ -179,6 +181,27 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
     }
 
     private fun copyField(targetEntity: MutableEntityModel, requestField: FieldModel) {
+        // A single field present with a null value is the deletion marker
+        // (produced by Difference#toSetRequest): detach the corresponding
+        // target field instead of copying. Fields absent from the request are
+        // still left intact to preserve merge semantics for sparse UPDATEs.
+        if (requestField is SingleFieldModel && requestField.value == null) {
+            val fieldName = getFieldName(requestField)
+            (targetEntity.getField(fieldName) as? MutableFieldModel)?.let {
+                targetEntity.detachField(it)
+            }
+            return
+        }
+        // Associations are values, so an update replaces the old association
+        // completely instead of merging the new path into it. Detaching first
+        // turns the copy below into a replace (a no-op when the target has
+        // no such field yet, as in CREATEs).
+        if (requestField is SingleFieldModel && isAssociationField(requestField)) {
+            val fieldName = getFieldName(requestField)
+            (targetEntity.getField(fieldName) as? MutableFieldModel)?.let {
+                targetEntity.detachField(it)
+            }
+        }
         copy(requestField, targetEntity.getOrNewField(getFieldName(requestField)))
     }
 

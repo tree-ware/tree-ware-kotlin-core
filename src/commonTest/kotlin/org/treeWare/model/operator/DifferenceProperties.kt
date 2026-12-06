@@ -7,12 +7,13 @@ import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
 import org.treeWare.model.emptyAddressBookTree
 import org.treeWare.model.mutateFirstNonKeyPrimitive
+import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.random.addressBookTrees
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
+private fun diff(old: EntityModel, new: EntityModel): Difference =
     difference(old, new, ::addressBookRootEntityFactory)
 
 private fun unionOf(trees: List<EntityModel>): MutableEntityModel {
@@ -201,6 +202,42 @@ class DifferenceProperties {
             assertTrue(equals(firstRun.createModel, secondRun.createModel))
             assertTrue(equals(firstRun.deleteModel, secondRun.deleteModel))
             assertTrue(equals(firstRun.updateModel, secondRun.updateModel))
+        }
+    }
+
+    @Test
+    fun `applying toSetRequest to old yields new`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            val setRequest = diff(old, new).toSetRequest()
+            val result = copyOf(old)
+            val setDelegate = InMemorySetDelegate(result)
+            set(setRequest, setDelegate, null)
+            assertTrue(equals(new, result))
+        }
+    }
+
+    @Test
+    fun `toSetRequest of identical trees is empty`() = runTest {
+        checkAll(iterations = 20, addressBookTrees()) { tree ->
+            val setRequest = diff(tree, tree).toSetRequest()
+            assertTrue(setRequest.isEmpty())
+        }
+    }
+
+    @Test
+    fun `toSetRequest is deterministic across runs`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { first, second ->
+            val firstRun = diff(first, second).toSetRequest()
+            val secondRun = diff(first, second).toSetRequest()
+            assertTrue(equals(firstRun, secondRun))
         }
     }
 }

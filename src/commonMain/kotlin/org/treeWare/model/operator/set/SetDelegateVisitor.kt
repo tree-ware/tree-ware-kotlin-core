@@ -113,11 +113,19 @@ private class NonKeysVisitor(
     val other = mutableListOf<FieldModel>()
 
     private var visitEntityCount = 0
+    // Keys are match identity for set elements, but an entity that is the
+    // value of a single field is matched by field name, so its keys are
+    // ordinary values that set() must copy (e.g. updating a keyed child in
+    // place). Composition-key entities never reach here: the visitor skips
+    // them before collecting fields.
+    private var parentIsSingleField = false
 
     override fun visitEntity(leaderEntity1: EntityModel): TraversalAction {
         ++visitEntityCount
         assertInDevMode(visitEntityCount == 1)
-        return if (visitEntityCount == 1) TraversalAction.CONTINUE else TraversalAction.ABORT_SUB_TREE
+        if (visitEntityCount != 1) return TraversalAction.ABORT_SUB_TREE
+        parentIsSingleField = leaderEntity1.parent?.elementType == ModelElementType.SINGLE_FIELD
+        return TraversalAction.CONTINUE
     }
 
     override fun visitSingleField(leaderField1: SingleFieldModel): TraversalAction {
@@ -129,7 +137,7 @@ private class NonKeysVisitor(
                 if (entityDelegate?.isSingleValue() == true) other.add(leaderField1)
             }
             FieldType.ASSOCIATION -> associations.add(leaderField1)
-            else -> if (!isKeyField(leaderField1)) other.add(leaderField1)
+            else -> if (!isKeyField(leaderField1) || parentIsSingleField) other.add(leaderField1)
         }
         return TraversalAction.ABORT_SUB_TREE
     }
