@@ -105,11 +105,14 @@ private class CreationWalk(val config: CreationConfig, val visitor: Leader1Mutab
                 if (names.isEmpty()) return
                 setEnumerationSingleField(instance, fieldName, visitor.enumerationValue(fieldMeta, names, context))
             }
+            // NOTE: setUnhashed/setUnencrypted (rather than direct field assignment)
+            // so that password values are hashed/encrypted when the meta-model
+            // configures a hasher/cipher. Without one they store the value as-is.
             FieldType.PASSWORD1WAY -> setPassword1waySingleField(instance, fieldName) {
-                unhashed = visitor.scalarValue(fieldMeta, context)
+                setUnhashed(visitor.scalarValue(fieldMeta, context))
             }
             FieldType.PASSWORD2WAY -> setPassword2waySingleField(instance, fieldName) {
-                unencrypted = visitor.scalarValue(fieldMeta, context)
+                setUnencrypted(visitor.scalarValue(fieldMeta, context))
             }
             null -> throw IllegalStateException("Missing type for $fieldName")
             else -> setPrimitiveValue(instance, fieldMeta, visitor.scalarValue(fieldMeta, context))
