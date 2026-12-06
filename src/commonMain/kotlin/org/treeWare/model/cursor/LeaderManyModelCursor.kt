@@ -95,13 +95,17 @@ private class SingleFieldLeaderManyState(
     override val actionIterator: Iterator<LeaderManyStateAction>
 
     init {
-        val actionList = listOf({
-            val valueList = (leaders.elements).map { (it as SingleFieldModel?)?.value }
-            val valueLeaders = Leaders(valueList)
+        val valueList = (leaders.elements).map { (it as SingleFieldModel?)?.value }
+        val valueLeaders = Leaders(valueList)
+        // Skip fields whose values are all null (e.g. deletion markers in
+        // set-requests), mirroring how entity fields absent from all leaders
+        // and leader-1 null values are skipped. Visiting them would crash in
+        // newLeaderManyState, which requires a non-null leader.
+        val actionList = if (valueLeaders.nonNullElement != null) listOf({
             val valueState = newLeaderManyState(valueLeaders, traverseAssociations, stateStack)
             stateStack.addFirst(valueState)
             valueState.visitCursorMove
-        })
+        }) else emptyList()
         actionIterator = actionList.iterator()
     }
 }

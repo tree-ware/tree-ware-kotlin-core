@@ -30,7 +30,11 @@ private fun evaluateEqualsClause(
         listOf(ElementModelError(entityPath, "field $fieldName not found; it is needed for validating other fields"))
     )
     val valueModel = (field as SingleFieldModel).value
-    return when (val valueType = valueModel?.elementType) {
+    // A null value is the deletion marker for a single field
+    // (produced by Difference#toSetRequest): the deleted field has no value
+    // to compare, so the condition is not met.
+    if (valueModel == null) return ExistsIfClauseResult.Value(false)
+    return when (val valueType = valueModel.elementType) {
         ModelElementType.PRIMITIVE -> ExistsIfClauseResult.Value((valueModel as PrimitiveModel).value.toString() == equalsClause.value)
         ModelElementType.ENUMERATION -> ExistsIfClauseResult.Value((valueModel as EnumerationModel).value == equalsClause.value)
         else -> ExistsIfClauseResult.Errors(

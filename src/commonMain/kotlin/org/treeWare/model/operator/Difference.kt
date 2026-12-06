@@ -1,15 +1,143 @@
 package org.treeWare.model.operator
 
 import org.treeWare.model.core.*
+import org.treeWare.model.operator.set.aux.SET_AUX_NAME
+import org.treeWare.model.operator.set.aux.SetAux
+import org.treeWare.model.operator.set.aux.getSetAux
+import org.treeWare.model.traversal.AbstractLeader1ModelVisitor
 import org.treeWare.model.traversal.AbstractLeaderManyModelVisitor
 import org.treeWare.model.traversal.TraversalAction
 import org.treeWare.model.traversal.forEach
+
+data class Difference(
+    val createModel: MutableEntityModel,
+    val deleteModel: MutableEntityModel,
+    val updateModel: MutableEntityModel,
+    private val entityFactory: EntityFactory
+) {
+    // Entities in createModel/deleteModel that were themselves created/deleted
+    // (as opposed to ancestors of changed elements). Recorded during
+    // difference() so toSetRequest() can distinguish itself-created/deleted
+    // (CREATE/DELETE aux) from ancestors (no aux or UPDATE aux). These sets
+    // hold references to entities inside createModel/deleteModel; the models
+    // themselves carry no set_ aux.
+    internal val createdEntities = mutableSetOf<MutableEntityModel>()
+    internal val deletedEntities = mutableSetOf<MutableEntityModel>()
+
+    fun isDifferent(): Boolean =
+        !createModel.isEmpty() || !deleteModel.isEmpty() || !updateModel.isEmpty()
+
+    /**
+     * Combines the create, delete and update models into a single set-request
+     * model with `set_` aux data.
+     *
+     * The three difference models themselves carry no `set_` aux. Aux is set
+     * only on the returned set-request model: itself-created/deleted entities
+     * (recorded during difference()) get CREATE/DELETE, entities present in
+     * the update model get UPDATE, and ancestors with created/deleted single
+     * fields get UPDATE. Deleted single (non-composition) fields inside UPDATE
+     * parents are nulled. A null value is the deletion marker: validateSet
+     * accepts it and SetDelegates detach the corresponding target field, so
+     * the request both validates and roundtrips. Nulling a value (rather than
+     * detaching the field) is safe during forEach traversal. Associations are
+     * values: updating one replaces the old path completely, and deleting
+     * one detaches the whole field.
+     */
+    fun toSetRequest(): MutableEntityModel {
+        val output = entityFactory(null)
+        union(listOf(createModel, deleteModel, updateModel), output)
+        val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+            override fun visitEntity(entity: EntityModel): TraversalAction {
+                val mutable = entity as? MutableEntityModel ?: return TraversalAction.CONTINUE
+                if (isCompositionKey(mutable)) return TraversalAction.CONTINUE
+                val createCorr = createModel.findCorrespondingEntity(mutable) as? MutableEntityModel
+                if (createCorr != null && createdEntities.contains(createCorr)) {
+                    mutable.setAux(SET_AUX_NAME, SetAux.CREATE)
+                    return TraversalAction.CONTINUE
+                }
+                val deleteCorr = deleteModel.findCorrespondingEntity(mutable) as? MutableEntityModel
+                if (deleteCorr != null && deletedEntities.contains(deleteCorr)) {
+                    mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
+                    return TraversalAction.CONTINUE
+                }
+                val updateCorr = updateModel.findCorrespondingEntity(mutable) as? MutableEntityModel
+                if (updateCorr != null && !updateCorr.isEmpty()) {
+                    mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
+                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                    return TraversalAction.CONTINUE
+                }
+                // Ancestor with only created/deleted single fields (no update
+                // entries and not itself created/deleted) needs UPDATE so its
+                // primitives/associations are set via merge and its deleted
+                // fields are detached via their null markers.
+                if (hasCreatedOrDeletedSingles(mutable, createCorr, deleteCorr, updateCorr)) {
+                    mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
+                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                }
+                return TraversalAction.CONTINUE
+            }
+        }
+        forEach(output, visitor, false)
+        return output
+    }
+
+    private fun hasCreatedOrDeletedSingles(
+        outputEntity: MutableEntityModel,
+        createParent: MutableEntityModel?,
+        deleteParent: MutableEntityModel?,
+        updateParent: MutableEntityModel?
+    ): Boolean {
+        outputEntity.fields.values.forEach { outputField ->
+            val single = outputField as? SingleFieldModel ?: return@forEach
+            if (single.value == null) return@forEach
+            if (isKeyField(single) || isCompositionField(single)) return@forEach
+            val fieldName = getFieldName(single)
+            val inCreate = createParent?.getField(fieldName) != null
+            val inDelete = deleteParent?.getField(fieldName) != null
+            val inUpdate = updateParent?.getField(fieldName) != null
+            if ((inCreate && !inDelete && !inUpdate) || (inDelete && !inCreate && !inUpdate)) return true
+        }
+        return false
+    }
+
+    private fun nullDeletedSinglesIn(
+        outputEntity: MutableEntityModel,
+        createParent: MutableEntityModel?,
+        deleteParent: MutableEntityModel?,
+        updateParent: MutableEntityModel?
+    ) {
+        if (getSetAux(outputEntity) != SetAux.UPDATE) return
+        val deleteFieldsParent = deleteParent ?: return
+        // Snapshot field names to avoid surprises while nulling values.
+        val fieldNames = outputEntity.fields.keys.toList()
+        fieldNames.forEach { fieldName ->
+            val outputField = outputEntity.getField(fieldName) as? MutableSingleFieldModel ?: return@forEach
+            // Never null keys or compositions; deletions of compositions are
+            // expressed via DELETE entities, not nulled fields.
+            if (isKeyField(outputField) || isCompositionField(outputField)) return@forEach
+            if (outputField.value == null) return@forEach
+            val inDelete = deleteFieldsParent.getField(fieldName) != null
+            val inCreate = createParent?.getField(fieldName) != null
+            val inUpdate = updateParent?.getField(fieldName) != null
+            if (inDelete && !inCreate && !inUpdate) outputField.setValue(null)
+        }
+    }
+}
+
+fun newDifference(entityFactory: EntityFactory): Difference {
+    return Difference(
+        entityFactory(null),
+        entityFactory(null),
+        entityFactory(null),
+        entityFactory
+    )
+}
 
 fun difference(
     oldModel: EntityModel,
     newModel: EntityModel,
     entityFactory: EntityFactory,
-): DifferenceModels {
+): Difference {
     val differenceVisitor = DifferenceVisitor(entityFactory)
     forEach(listOf(oldModel, newModel), differenceVisitor, false)
     return differenceVisitor.output
@@ -18,7 +146,7 @@ fun difference(
 private class DifferenceVisitor(
     private val entityFactory: EntityFactory,
 ) : AbstractLeaderManyModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
-    val output: DifferenceModels = newDifferenceModels(entityFactory)
+    val output: Difference = newDifference(entityFactory)
 
     private val createStack = ArrayDeque<MutableElementModel?>()
     private val deleteStack = ArrayDeque<MutableElementModel?>()
@@ -48,11 +176,13 @@ private class DifferenceVisitor(
         if (oldEntity == null) {
             entityInclusions.inCreate = true
             copy(checkNotNull(newEntity), createEntity)
+            collectEntities(createEntity, output.createdEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
         if (newEntity == null) {
             entityInclusions.inDelete = true
-            copy(oldEntity, deleteEntity)
+            copy(checkNotNull(oldEntity), deleteEntity)
+            collectEntities(deleteEntity, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
 
@@ -187,11 +317,13 @@ private class DifferenceVisitor(
         if (oldField == null) {
             fieldInclusions.inCreate = true
             copy(checkNotNull(newField), createField)
+            collectEntities(createField, output.createdEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
         if (newField == null) {
             fieldInclusions.inDelete = true
-            copy(oldField, deleteField)
+            copy(checkNotNull(oldField), deleteField)
+            collectEntities(deleteField, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
 
@@ -230,9 +362,19 @@ private class DifferenceVisitor(
         val newModel = entityFactory(null)
         copy(newPathTree, newModel)
 
-        val associationsDifferenceModels = difference(oldModel, newModel, entityFactory)
-        return !associationsDifferenceModels.isDifferent()
+        val associationsDifference = difference(oldModel, newModel, entityFactory)
+        return !associationsDifference.isDifferent()
     }
+}
+
+private fun collectEntities(root: MutableElementModel, into: MutableSet<MutableEntityModel>) {
+    val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+        override fun visitEntity(entity: EntityModel): TraversalAction {
+            (entity as? MutableEntityModel)?.let { into.add(it) }
+            return TraversalAction.CONTINUE
+        }
+    }
+    forEach(root, visitor, false)
 }
 
 private data class Inclusions(

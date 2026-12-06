@@ -596,7 +596,8 @@ class InMemorySetDelegateTests {
         """.trimMargin()
         assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
 
-        // Updating the association merges the new path into the existing one.
+        // Updating the association replaces the old path with the new one:
+        // associations are values, not merged collections.
         val updateResponse = applySet(
             inMemoryRoot,
             """
@@ -632,14 +633,6 @@ class InMemorySetDelegateTests {
             |      "group": {
             |        "groups": [
             |          {
-            |            "name": "DC",
-            |            "sub_groups": [
-            |              {
-            |                "name": "Superman"
-            |              }
-            |            ]
-            |          },
-            |          {
             |            "name": "Marvel",
             |            "sub_groups": [
             |              {
@@ -654,6 +647,82 @@ class InMemorySetDelegateTests {
             |}
         """.trimMargin()
         assertMatchesJsonString(inMemoryRoot, expectedUpdatedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `update must overwrite keys of single composition entities`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent",
+            |      "is_hero": false,
+            |      "keyless": {
+            |        "name": "k",
+            |        "keyed_child": {
+            |          "name": "old",
+            |          "other": 1
+            |        },
+            |        "keyless_child": {
+            |          "name": "c"
+            |        }
+            |      }
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // Only the key changes; nothing else in the request is updated.
+        val response = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "set_": "update",
+            |      "id": "$CLARK_ID",
+            |      "keyless": {
+            |        "keyed_child": {
+            |          "set_": "update",
+            |          "name": "new",
+            |          "other": 1
+            |        }
+            |      }
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(response)
+        // The keyed child is matched by field name (its parent is a single
+        // field), so its key is an ordinary value and is overwritten.
+        val expectedJson = """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent",
+            |      "is_hero": false,
+            |      "keyless": {
+            |        "name": "k",
+            |        "keyed_child": {
+            |          "name": "new",
+            |          "other": 1
+            |        },
+            |        "keyless_child": {
+            |          "name": "c"
+            |        }
+            |      }
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
     }
 
     // Helpers

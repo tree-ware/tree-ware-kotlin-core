@@ -18,7 +18,7 @@ private fun unionOf(trees: List<EntityModel>): MutableEntityModel {
     return output
 }
 
-private fun diff(old: EntityModel, new: EntityModel): DifferenceModels =
+private fun diff(old: EntityModel, new: EntityModel): Difference =
     difference(old, new, ::addressBookRootEntityFactory)
 
 class UnionProperties {
