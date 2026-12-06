@@ -18,7 +18,9 @@ import kotlin.random.Random
  * synthesized deterministically (indexed per set) so set elements never collide, while
  * all other values are drawn from the [RandomSource] (and are therefore replayable
  * from the property-test seed). Generation is bounded by [ModelTreeConfig.maxDepth]
- * and [ModelTreeConfig.maxSetSize].
+ * and [ModelTreeConfig.maxSetSize]. Password values are hashed/encrypted when the
+ * meta-model behind [rootFactory] configures a hasher/cipher, and left
+ * unhashed/unencrypted otherwise.
  */
 fun Arb.Companion.modelTree(
     rootFactory: EntityFactory,
