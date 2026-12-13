@@ -11,6 +11,7 @@ import org.treeWare.model.core.isAssociationField
 import org.treeWare.model.core.isCompositionField
 import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.core.MutableSingleFieldModel
+import org.treeWare.model.core.SetFieldModel
 import org.treeWare.model.core.SingleFieldModel
 import org.treeWare.model.core.getEntityFieldName
 import org.treeWare.model.core.getFieldName
@@ -45,7 +46,7 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
         associations: List<FieldModel>,
         other: List<FieldModel>
     ): Response = try {
-        if (isRootEntity(entity)) setRootEntity(setAux, entityPath, associations, other)
+        if (isRootEntity(entity)) setRootEntity(setAux, entity, associations, other)
         else setNonRootEntity(setAux, entity, entityPath, associations, other)
     } catch (e: MissingKeysException) {
         error(entityPath, e.message ?: "missing keys")
@@ -59,7 +60,7 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
 
     private fun setRootEntity(
         setAux: SetAux,
-        entityPath: String,
+        entity: EntityModel,
         associations: List<FieldModel>,
         other: List<FieldModel>
     ): Response {
@@ -68,8 +69,9 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
             // An empty DELETE request wipes the tree. Any other DELETE request
             // removes only its null-valued singles (field-deletion markers),
             // mirroring subtract(); composition children are handled by their
-            // own setEntity calls.
-            SetAux.DELETE -> if (associations.isEmpty() && other.isEmpty()) inMemoryRoot.detachAllFields()
+            // own setEntity calls. Composition-only requests must not wipe:
+            // their singles (e.g. values set by updates) are left intact.
+            SetAux.DELETE -> if (entity.fields.isEmpty()) inMemoryRoot.detachAllFields()
             else detachNullSingles(inMemoryRoot, associations + other)
         }
         return Response.Success
@@ -201,18 +203,48 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
         entity.fields.values.all { isKeyField(it) }
 
     /**
-     * Returns true if [request] accounts for every non-key field of [target]:
-     * each one is present in the request. Present null-valued singles are
-     * field-deletion markers detached by [detachNullSingles]; present
-     * compositions are handled by their own setEntity calls; present valued
-     * singles are ignored (validateSet rejects them in DELETE requests, and
-     * previously any covering DELETE removed the whole entity). Keys are
-     * identity and are skipped on both sides.
+     * Returns true if [request] removes the whole [target], mirroring
+     * subtract(): a keys-only request specifies the entity itself, and any
+     * other request covers the target when every non-key field is accounted
+     * for. Present null-valued singles are field-deletion markers detached by
+     * [detachNullSingles]; present valued singles are ignored (validateSet
+     * rejects them in DELETE requests, and previously any covering DELETE
+     * removed the whole entity). Present compositions count only when their
+     * own requests would remove the whole child (recursively); otherwise the
+     * child is removed by its own setEntity call and the parent is handled
+     * field-level. Keys are identity and are skipped on both sides.
      */
-    private fun coversRequest(target: EntityModel, request: EntityModel): Boolean =
-        target.fields.values.filter { !isKeyField(it) }.all { targetField ->
-            request.getField(getFieldName(targetField)) != null
+    private fun coversRequest(target: EntityModel, request: EntityModel): Boolean {
+        if (isKeysOnly(request)) return true
+        return target.fields.values.filter { !isKeyField(it) }.all { targetField ->
+            val requestField = request.getField(getFieldName(targetField)) ?: return@all false
+            if (!isCompositionField(requestField)) return@all true
+            coversComposition(targetField, requestField)
         }
+    }
+
+    /** Returns true if [requestField] removes the whole [targetField]. */
+    private fun coversComposition(targetField: FieldModel, requestField: FieldModel): Boolean {
+        if (targetField is SingleFieldModel && requestField is SingleFieldModel) {
+            // A nulled request composition detaches the child at the parent
+            // level (there is no setEntity call for it).
+            val requestChild = requestField.value as? EntityModel ?: return true
+            val targetChild = targetField.value as? EntityModel ?: return true
+            return coversRequest(targetChild, requestChild)
+        }
+        if (targetField is SetFieldModel && requestField is SetFieldModel) {
+            return targetField.values.all { targetValue ->
+                val targetMember = targetValue as? EntityModel ?: return@all false
+                val requestMember = try {
+                    requestField.getValueMatching(targetMember) as? EntityModel
+                } catch (e: MissingKeysException) {
+                    null
+                } ?: return@all false
+                coversRequest(targetMember, requestMember)
+            }
+        }
+        return false
+    }
 
     /**
      * Detaches target fields for the null-valued, non-key singles in
