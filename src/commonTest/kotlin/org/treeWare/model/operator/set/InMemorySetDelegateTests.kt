@@ -432,6 +432,289 @@ class InMemorySetDelegateTests {
     }
 
     @Test
+    fun `delete must detach only null-valued root singles`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "last_updated": "1587147731"
+            |}
+            """.trimMargin()
+        )
+
+        // A null value is the field-deletion marker; other fields stay.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "set_": "delete",
+            |  "last_updated": null
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes"
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must detach only null-valued singles of a single entity`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+
+        // Only the nulled field is detached; the request mirrors subtract()
+        // on the same fields.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "settings": {
+            |    "set_": "delete",
+            |    "encrypt_hero_name": null
+            |  }
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true
+            |  }
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must detach a single entity covered by null markers`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+
+        // Every non-key field is accounted for, so the whole entity goes.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "settings": {
+            |    "set_": "delete",
+            |    "last_name_first": null,
+            |    "encrypt_hero_name": null
+            |  }
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes"
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must ignore valued singles`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+
+        // Valued singles are rejected by validateSet in DELETE requests, so
+        // the delegate ignores them (it removes only null markers).
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "settings": {
+            |    "set_": "delete",
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must remove an entity covered by valued singles`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+
+        // Every non-key field is present in the request, so the whole entity
+        // is removed even though the valued singles carry no deletion markers
+        // (validateSet rejects them; the delegate preserves the historical
+        // whole-removal for covering requests).
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "settings": {
+            |    "set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes"
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must detach only null-valued singles of a set member`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id": "$CLARK_ID",
+            |      "first_name": null
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must detach a null-valued association`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "DC",
+            |            "sub_groups": [
+            |              {
+            |                "name": "Superman"
+            |              }
+            |            ]
+            |          }
+            |        ]
+            |      }
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id": "$CLARK_ID",
+            |      "group": null
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark"
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
     fun `create and update must handle entities with composition keys`() {
         val inMemoryRoot = addressBookRootEntityFactory(null)
         assertIs<Response.Success>(
