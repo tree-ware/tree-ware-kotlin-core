@@ -5,6 +5,7 @@ import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
 import org.treeWare.model.decodeJsonStringIntoEntity
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertNotNull
@@ -103,7 +104,7 @@ class SubtractTests {
     }
 
     @Test
-    fun `subtracting a set member with only keys removes nothing`() {
+    fun `subtracting a set member with only keys removes the member`() {
         val a = decode(
             """{
             |  "name": "Test Book",
@@ -123,9 +124,9 @@ class SubtractTests {
             |  ]
             |}""".trimMargin()
         )
-        val before = copyOf(a)
-        // Keys are identity only, so a key-only member specifies nothing
-        // removable and the tree is unchanged.
+        // A key-only member specifies the member itself (keys are identity),
+        // so the whole matching member is removed, just like `set()` DELETE
+        // with a keys-only request entity.
         val keysOnly = decode(
             """{
             |  "persons": [
@@ -134,7 +135,10 @@ class SubtractTests {
             |}""".trimMargin()
         )
         subtract(a, keysOnly)
-        assertTrue(equals(a, before))
+        val persons = getCollectionField(a, "persons") as SetFieldModel
+        assertTrue(persons.values.size == 1)
+        val remaining = persons.values.first() as EntityModel
+        assertTrue(getSingleString(remaining, "first_name") == "Lois")
     }
 
     @Test
@@ -352,5 +356,290 @@ class SubtractTests {
         subtract(a, nullHolder)
         assertNotNull(a.getField("last_updated"))
         assertTrue(equals(a, before))
+    }
+
+    @Test
+    fun `subtracting an empty single entity detaches the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}""".trimMargin()
+        )
+        // An empty entity specifies the entity itself, so the whole single
+        // entity is detached, just like `set()` DELETE with a keys-only
+        // request entity.
+        val empty = decode(
+            """{
+            |  "settings": {
+            |  }
+            |}""".trimMargin()
+        )
+        subtract(a, empty)
+        assertNull(a.getField("settings"))
+        assertTrue(getSingleString(a, "name") == "Test Book")
+    }
+
+    @Test
+    fun `subtracting a key-only single entity detaches the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "keyless": {
+            |        "name": "k",
+            |        "keyed_child": {
+            |          "name": "old",
+            |          "other": 1
+            |        }
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // A key-only single entity specifies the entity itself (it is matched
+        // by field name, so its keys are not needed for matching), so the
+        // whole single entity is detached.
+        val keyOnly = decode(
+            """{
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "keyless": {
+            |        "keyed_child": {
+            |          "name": "old"
+            |        }
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        subtract(a, keyOnly)
+        val persons = getCollectionField(a, "persons") as SetFieldModel
+        val member = persons.values.first() as EntityModel
+        val keyless = getSingleEntity(member, "keyless")
+        assertNull(keyless.getField("keyed_child"))
+        assertTrue(getSingleString(keyless, "name") == "k")
+    }
+
+    @Test
+    fun `subtracting an association with a matching path detaches the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "DC",
+            |            "sub_groups": [
+            |              {
+            |                "name": "Superman"
+            |              }
+            |            ]
+            |          }
+            |        ]
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        val matching = decode(
+            """{
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "DC",
+            |            "sub_groups": [
+            |              {
+            |                "name": "Superman"
+            |              }
+            |            ]
+            |          }
+            |        ]
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        subtract(a, matching)
+        val persons = getCollectionField(a, "persons") as SetFieldModel
+        val member = persons.values.first() as EntityModel
+        assertNull(member.getField("group"))
+        assertTrue(getSingleString(member, "first_name") == "Clark")
+    }
+
+    @Test
+    fun `subtracting an association with a different path keeps the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "DC",
+            |            "sub_groups": [
+            |              {
+            |                "name": "Superman"
+            |              }
+            |            ]
+            |          }
+            |        ]
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        val before = copyOf(a)
+        val different = decode(
+            """{
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "Marvel"
+            |          }
+            |        ]
+            |      }
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        subtract(a, different)
+        assertTrue(equals(a, before))
+    }
+
+    @Test
+    fun `subtracting a whole composition-key member removes the member`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "info": "The Big Apple"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Whole-covering input removes the whole member; the composition key
+        // goes with it since the member itself is gone.
+        val partial = decode(
+            """{
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "info": "The Big Apple"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Whole-covering input removes the whole member (keys go with it).
+        subtract(a, partial)
+        assertNull(a.getField("cities"))
+        assertTrue(getSingleString(a, "name") == "Test Book")
+    }
+
+    @Test
+    fun `subtracting a non-key field of a composition-key member keeps the key`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "info": "The Big Apple",
+            |      "is_coastal_city": false
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Only `info` is specified (with the key for matching); only `info`
+        // is removed while the composition key stays intact.
+        val partial = decode(
+            """{
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "info": "The Big Apple"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        subtract(a, partial)
+        val cities = getCollectionField(a, "cities") as SetFieldModel
+        assertTrue(cities.values.size == 1)
+        val remaining = cities.values.first() as EntityModel
+        assertNull(remaining.getField("info"))
+        assertNotNull(remaining.getField("city"))
+        assertNotNull(remaining.getField("is_coastal_city"))
+    }
+
+    @Test
+    fun `subtracting a set member without keys throws`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Set members without keys cannot be matched, mirroring the `set()`
+        // requirement that delete requests specify keys. The key is stripped
+        // after decoding (the decoder itself skips keyless members).
+        val keyless = decode(
+            """{
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        val persons = keyless.getField("persons") as MutableSetFieldModel
+        val member = persons.values.first() as MutableEntityModel
+        member.detachField(member.getField("id") as MutableFieldModel)
+        assertFailsWith<IllegalArgumentException> {
+            subtract(a, keyless)
+        }
     }
 }

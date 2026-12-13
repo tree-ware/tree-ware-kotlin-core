@@ -16,10 +16,15 @@ import org.treeWare.model.traversal.forEach
  * Matching granularity mirrors `set()` DELETE: set members are matched by key
  * values (keys are identity and are never removed themselves) and single
  * fields are matched by field name. Concretely:
- * - An entity in [b] is removed recursively field-by-field (key fields in [b]
- *   are identity only and are skipped). A set member in [b] that covers the
- *   whole matching member in [a] removes the member without recursing, just
- *   like `set()` DELETE.
+ * - An entity in [b] with no non-key fields (empty or keys-only) specifies the
+ *   entity itself and removes the whole matching entity in [a] without
+ *   recursing, just like `set()` DELETE with a keys-only request entity.
+ *   (An empty set member carries no keys to match by and is therefore
+ *   malformed; see below.)
+ * - Any other entity in [b] is removed recursively field-by-field (key fields
+ *   in [b] are identity only and are skipped). A set member in [b] that covers
+ *   the whole matching member in [a] removes the member without recursing,
+ *   just like `set()` DELETE.
  * - A single entity in [a] left with no non-key fields is detached from its
  *   parent.
  * - A set member in [a] left with only its key fields is removed from its set
@@ -39,13 +44,18 @@ import org.treeWare.model.traversal.forEach
  *
  * Both trees must use the same meta-model. Set members in [b] must have their
  * key fields, mirroring the `set()` requirement that delete requests specify
- * keys.
+ * keys. A set member in [b] without key fields cannot be matched and an
+ * [IllegalArgumentException] is thrown.
  *
  * The [a] tree is updated in-place.
  */
 fun subtract(a: MutableEntityModel, b: EntityModel) {
-    val visitor = SubtractVisitor()
-    forEach(b, a, visitor, false)
+    try {
+        val visitor = SubtractVisitor()
+        forEach(b, a, visitor, false)
+    } catch (e: MissingKeysException) {
+        throw IllegalArgumentException("Set members in `b` must specify key fields", e)
+    }
 }
 
 private class SubtractVisitor :
@@ -53,16 +63,26 @@ private class SubtractVisitor :
     override fun visitEntity(leaderEntity1: EntityModel, followerEntity1: EntityModel?): TraversalAction {
         val mutableFollower = followerEntity1 as? MutableEntityModel
             ?: return TraversalAction.ABORT_SUB_TREE
+        if (isRootEntity(mutableFollower)) return TraversalAction.CONTINUE
+        val parentField = mutableFollower.parent as? MutableFieldModel ?: return TraversalAction.ABORT_SUB_TREE
+        // Key fields are identity only; key entities (composition keys) are
+        // never removed. They are unreachable via the key-field abort in
+        // visitSingleField/visitSetField; this guards the invariant.
+        if (isKeyField(parentField)) return TraversalAction.ABORT_SUB_TREE
+        val isSetMember = parentField.elementType == ModelElementType.SET_FIELD
+        // An entity in `b` with no non-key fields specifies the entity itself
+        // and removes the whole matching entity, just like `set()` DELETE with
+        // a keys-only request entity.
+        if (leaderEntity1.fields.values.none { !isKeyField(it) }) {
+            if (isSetMember) (parentField as? MutableSetFieldModel)?.removeValue(mutableFollower)
+            else parentField.parent?.detachField(parentField)
+            return TraversalAction.ABORT_SUB_TREE
+        }
         // A set member in `b` that covers the whole matching member in `a`
         // removes the member, just like `set()` DELETE removes the member
-        // matching the request keys. Key-only members are covered by this too:
-        // keys alone specify nothing removable, yet the member must go.
-        if (leaderEntity1.parent?.elementType == ModelElementType.SET_FIELD &&
-            equals(leaderEntity1, mutableFollower)
-        ) {
-            val parentSetField = mutableFollower.parent as? MutableSetFieldModel
-                ?: return TraversalAction.ABORT_SUB_TREE
-            parentSetField.removeValue(mutableFollower)
+        // matching the request keys.
+        if (isSetMember && equals(leaderEntity1, mutableFollower)) {
+            (parentField as? MutableSetFieldModel)?.removeValue(mutableFollower)
             return TraversalAction.ABORT_SUB_TREE
         }
         return TraversalAction.CONTINUE
