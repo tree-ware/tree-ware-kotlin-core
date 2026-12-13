@@ -1,0 +1,70 @@
+package org.treeWare.model.operator
+
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
+import org.treeWare.metaModel.addressBookRootEntityFactory
+import org.treeWare.model.copyOf
+import org.treeWare.model.core.*
+import org.treeWare.model.random.addressBookTrees
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+private fun diff(old: EntityModel, new: EntityModel): Difference =
+    difference(old, new, ::addressBookRootEntityFactory)
+
+class DeleteProperties {
+    @Test
+    fun `delete of merged annotated delete model yields new`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            // No ambiguity filter: delete() retains shells, so even pairs
+            // retaining emptied entities round-trip exactly. delete() ignores
+            // aux, so the annotated request applies directly.
+            val forward = diff(old, new)
+            val merged = addressBookRootEntityFactory(null)
+            union(listOf(old, forward.createModel, forward.updateModel), merged)
+            val result = copyOf(merged)
+            delete(result, forward.annotateDeleteModel())
+            assertTrue(equals(result, new), "old=\n$old\nnew=\n$new\nresult=\n$result")
+            assertTrue(equals(new, result))
+        }
+    }
+
+    @Test
+    fun `delete is idempotent`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { a, b ->
+            val once = copyOf(a)
+            delete(once, b)
+            val twice = copyOf(once)
+            delete(twice, b)
+            assertTrue(equals(once, twice))
+            assertTrue(equals(twice, once))
+        }
+    }
+
+    @Test
+    fun `delete only removes, it never adds or updates`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { a, b ->
+            val original = copyOf(a)
+            val result = copyOf(a)
+            delete(result, b)
+            // Everything in the result was already in the original with the
+            // same values: diffing the original against the result reports no
+            // creations and no updates, only deletions.
+            val diffs = diff(original, result)
+            assertTrue(diffs.createModel.isEmpty())
+            assertTrue(diffs.updateModel.isEmpty())
+        }
+    }
+}

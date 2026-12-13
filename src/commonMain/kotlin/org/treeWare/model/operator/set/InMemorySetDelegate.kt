@@ -11,7 +11,6 @@ import org.treeWare.model.core.isAssociationField
 import org.treeWare.model.core.isCompositionField
 import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.core.MutableSingleFieldModel
-import org.treeWare.model.core.SetFieldModel
 import org.treeWare.model.core.SingleFieldModel
 import org.treeWare.model.core.getEntityFieldName
 import org.treeWare.model.core.getFieldName
@@ -135,16 +134,12 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                     // Requests without keys cannot be matched.
                     return Response.Success
                 } ?: return Response.Success
-                // A keys-only request or one covering the whole target removes
-                // the member, mirroring subtract(). Any other request removes
-                // only its null-valued singles (composition children are
-                // handled by their own setEntity calls) and prunes members
-                // left with only keys.
-                if (isKeysOnly(entity) || coversRequest(existing, entity)) targetSetField.removeValue(existing)
-                else {
-                    detachNullSingles(existing, entity.fields.values.toList())
-                    if (existing.fields.values.none { !isKeyField(it) }) targetSetField.removeValue(existing)
-                }
+                // A keys-only request specifies the member itself and removes
+                // it whole. Any other request removes only its null-valued
+                // singles (composition children are handled by their own
+                // setEntity calls) and retains the shell, mirroring delete().
+                if (isKeysOnly(entity)) targetSetField.removeValue(existing)
+                else detachNullSingles(existing, entity.fields.values.toList())
             }
         }
         return Response.Success
@@ -180,16 +175,12 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                     existing?.detachFromParent()
                     return Response.Success
                 }
-                // A keys-only request or one covering the whole target detaches
-                // the field, mirroring subtract(). Any other request removes
-                // only its null-valued singles (composition children are
-                // handled by their own setEntity calls) and detaches entities
-                // left with no non-key fields.
-                if (isKeysOnly(entity) || coversRequest(existingEntity, entity)) existing.detachFromParent()
-                else {
-                    detachNullSingles(existingEntity, entity.fields.values.toList())
-                    if (existingEntity.fields.values.none { !isKeyField(it) }) existing.detachFromParent()
-                }
+                // A keys-only request specifies the entity itself and detaches
+                // the field. Any other request removes only its null-valued
+                // singles (composition children are handled by their own
+                // setEntity calls) and retains the shell, mirroring delete().
+                if (isKeysOnly(entity)) existing.detachFromParent()
+                else detachNullSingles(existingEntity, entity.fields.values.toList())
             }
         }
         return Response.Success
@@ -201,50 +192,6 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
      */
     private fun isKeysOnly(entity: EntityModel): Boolean =
         entity.fields.values.all { isKeyField(it) }
-
-    /**
-     * Returns true if [request] removes the whole [target], mirroring
-     * subtract(): a keys-only request specifies the entity itself, and any
-     * other request covers the target when every non-key field is accounted
-     * for. Present null-valued singles are field-deletion markers detached by
-     * [detachNullSingles]; present valued singles are ignored (validateSet
-     * rejects them in DELETE requests, and previously any covering DELETE
-     * removed the whole entity). Present compositions count only when their
-     * own requests would remove the whole child (recursively); otherwise the
-     * child is removed by its own setEntity call and the parent is handled
-     * field-level. Keys are identity and are skipped on both sides.
-     */
-    private fun coversRequest(target: EntityModel, request: EntityModel): Boolean {
-        if (isKeysOnly(request)) return true
-        return target.fields.values.filter { !isKeyField(it) }.all { targetField ->
-            val requestField = request.getField(getFieldName(targetField)) ?: return@all false
-            if (!isCompositionField(requestField)) return@all true
-            coversComposition(targetField, requestField)
-        }
-    }
-
-    /** Returns true if [requestField] removes the whole [targetField]. */
-    private fun coversComposition(targetField: FieldModel, requestField: FieldModel): Boolean {
-        if (targetField is SingleFieldModel && requestField is SingleFieldModel) {
-            // A nulled request composition detaches the child at the parent
-            // level (there is no setEntity call for it).
-            val requestChild = requestField.value as? EntityModel ?: return true
-            val targetChild = targetField.value as? EntityModel ?: return true
-            return coversRequest(targetChild, requestChild)
-        }
-        if (targetField is SetFieldModel && requestField is SetFieldModel) {
-            return targetField.values.all { targetValue ->
-                val targetMember = targetValue as? EntityModel ?: return@all false
-                val requestMember = try {
-                    requestField.getValueMatching(targetMember) as? EntityModel
-                } catch (e: MissingKeysException) {
-                    null
-                } ?: return@all false
-                coversRequest(targetMember, requestMember)
-            }
-        }
-        return false
-    }
 
     /**
      * Detaches target fields for the null-valued, non-key singles in

@@ -30,6 +30,24 @@ When an entity is marked for update, entities in its subtree can be marked for a
 When an entity is marked for deletion, it implies that the entire subtree needs to be deleted. If entities in the
 subtree are marked for a different set operation, errors are returned for those entities.
 
+# Operators without aux data
+
+The `union`, `subtract`, and `delete` operators work without `set_` aux data:
+
+* `union()` merges trees (last-writer-wins); it never deletes.
+* `subtract(a, b)` removes what `b` specifies and prunes entities left with
+  no non-key fields (and set fields left empty). Subtracting a tree from
+  itself therefore yields an empty tree.
+* `delete(a, b)` removes what `b` specifies but never prunes: entities emptied
+  by field removal are retained as shells, so deleting a tree from itself
+  yields a skeleton of keys and empty shells rather than an empty tree.
+
+`delete()` takes the same shapes `Difference#annotateDeleteModel` emits (aux
+is ignored): keys-only entities remove the whole entity, `null` singles
+detach unconditionally, valued singles detach on match, and keys are never
+removed. Applying it to the merged tree reproduces the new tree for all
+inputs — shells are retained, so no ambiguity filter is needed.
+
 # Deletion content contract
 
 An entity under an active `delete` may contain only the following:
@@ -42,8 +60,8 @@ An entity under an active `delete` may contain only the following:
 Any other valued non-key single field under `delete` is rejected. A `delete`
 entity with only keys (or no fields at all) deletes the whole entity. Any
 other `delete` entity removes only its `null`-marked singles and its
-`delete`-marked composition children, leaving the rest intact — the same
-result as `subtract()` on the same fields. The `delete` entity must still be
+`delete`-marked composition children, retaining the shell — the same result
+as `delete()` on the same fields. The `delete` entity must still be
 repeated on every entity in a deleted subtree. Members of sets with
 `sub_tree` granularity are the exception: a delete request must specify only
 the root of such a member (keys only); sub-paths are rejected.

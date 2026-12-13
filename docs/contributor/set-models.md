@@ -38,9 +38,20 @@ entity as a table row in the DB. The delegate returns any errors that it runs in
 only keys, `null`-valued singles (field-deletion markers), and `delete`-marked composition children. Valued non-key
 singles are rejected; composition-key contents are exempt as identity.
 
-`InMemorySetDelegate` mirrors `subtract()`: a keys-only (or empty) `delete` request removes the whole entity, a
-request covering the whole target removes it as well, and any other `delete` request detaches only its `null`-marked
-singles (composition children are handled by their own `setEntity` calls) and prunes entities left with no non-key
-fields. An empty root `delete` request wipes the tree; any other root `delete` only detaches its `null` markers.
-`set()` with a `delete`-annotated request therefore achieves the same result as `subtract()` on the same fields
-(property-tested). `SetDelegate` implementations in other repositories still need the field-level follow-up.
+`InMemorySetDelegate` mirrors `delete()`: a keys-only (or empty) `delete` request removes the whole entity, and any
+other `delete` request detaches only its `null`-marked singles (composition children are handled by their own
+`setEntity` calls), retaining the shell — nothing is ever pruned. An empty root `delete` request wipes the tree; any
+other root `delete` only detaches its `null` markers. `set()` with a `delete`-annotated request therefore achieves
+the same result as `delete()` on the same fields (property-tested), and the same result as `subtract()` except that
+emptied shells are retained instead of pruned (the subtract conformance property keeps the ambiguity filter for those
+pairs). `SetDelegate` implementations in other repositories still need the no-prune field-level follow-up.
+
+# delete() operator
+
+`delete(a, b)` removes the fields `b` specifies from `a` without aux data and without pruning: entities emptied by
+field removal are retained as shells and emptied set fields are retained as well. Only keys-only (or empty) entities
+in `b` remove whole entities; equals-covered entities recurse instead of removing whole (the deliberate difference
+from `subtract()`). Deleting a tree from itself yields a skeleton of keys and empty shells. It takes the annotated
+shapes `Difference#annotateDeleteModel` emits (keys-only wholesale, `null`-marked partials) with aux ignored, so
+`delete(union(old, create, update), annotate(delete))` reproduces the new tree with no ambiguity filter. `subtract()`
+is unchanged and keeps its prune semantics and filter.
