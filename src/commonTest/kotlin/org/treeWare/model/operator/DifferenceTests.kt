@@ -1188,6 +1188,138 @@ class DifferenceTests {
     }
 
     @Test
+    fun `toSetRequest output passes validateSet`() {
+        // Wholesale deletes are stripped to keys-only DELETEs.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book"
+            |}""".trimMargin()
+        )
+        // Wholesale-deleted singles with no keys validate as empty DELETEs.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book"
+            |}""".trimMargin()
+        )
+        // Partial deletes validate as UPDATEs with null markers. The updated
+        // condition field is included so exists_if clauses can be evaluated.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "info": "The Big Apple",
+            |      "is_coastal_city": false
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book",
+            |  "cities": [
+            |    {
+            |      "city": {
+            |        "country": "United States of America",
+            |        "state": "New York",
+            |        "name": "New York City"
+            |      },
+            |      "is_coastal_city": true
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Partial deletes of plain fields validate once the (changed)
+        // condition field they depend on is present.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent",
+            |      "is_hero": false
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "last_name": "Kent",
+            |      "is_hero": true
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Entities without exists_if fields validate with sparse updates.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "info": "Superheroes"
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "DC"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // Plain primitive updates validate.
+        verifyToSetRequestValidates(
+            old = """
+            |{
+            |  "name": "Test Book",
+            |  "last_updated": "1587147731"
+            |}""".trimMargin(),
+            new = """
+            |{
+            |  "name": "Test Book",
+            |  "last_updated": "1587147733"
+            |}""".trimMargin()
+        )
+    }
+
+    @Test
     fun `annotateDeleteModel of an empty delete model is empty and carries no aux`() {
         val oldModel = addressBookRootEntityFactory(null)
         decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = oldModel)
@@ -1208,6 +1340,16 @@ class DifferenceTests {
     }
 
     // endregion
+}
+
+private fun verifyToSetRequestValidates(old: String, new: String) {
+    val oldModel = addressBookRootEntityFactory(null)
+    decodeJsonStringIntoEntity(old, entity = oldModel)
+    val newModel = addressBookRootEntityFactory(null)
+    decodeJsonStringIntoEntity(new, entity = newModel)
+    val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+    val errors = validateSet(request)
+    assertTrue(errors.isEmpty(), "validateSet errors for $old -> $new: $errors")
 }
 
 private fun verifyDifference(

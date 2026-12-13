@@ -53,7 +53,7 @@ private fun diff(old: EntityModel, new: EntityModel): Difference =
  *     old = {"groups": [{"name": "g", "info": "x"}]}
  *     new = {}
  */
-private fun hasAmbiguousRetainedEmpty(old: MutableEntityModel, new: MutableEntityModel): Boolean {
+internal fun hasAmbiguousRetainedEmpty(old: MutableEntityModel, new: MutableEntityModel): Boolean {
     var ambiguous = false
     val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
         override fun visitEntity(entity: EntityModel): TraversalAction {
@@ -295,5 +295,39 @@ class DifferenceProperties {
             val secondRun = diff(first, second).toSetRequest()
             assertTrue(equals(firstRun, secondRun))
         }
+    }
+
+    @Test
+    fun `validateSet of annotated delete model is clean`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            val forward = diff(old, new)
+            if (forward.deleteModel.isEmpty()) return@checkAll
+            // Sub-tree-granularity members retained with composition deletions
+            // cannot be expressed as DELETE requests (aux below a sub_tree
+            // root is invalid and populated requests specify only the root),
+            // so those pairs are out of contract.
+            if (hasRetainedSubTreeCompositionDelete(old, new)) return@checkAll
+            val errors = validateSet(forward.annotateDeleteModel())
+            assertTrue(errors.isEmpty(), "validateSet errors: $errors")
+        }
+    }
+}
+
+/**
+ * Returns true if [new] retains a sub_tree-granularity member that the delete
+ * model deletes composition content from. Such partial sub_tree deletes are
+ * out of contract for DELETE set-requests.
+ */
+private fun hasRetainedSubTreeCompositionDelete(old: MutableEntityModel, new: MutableEntityModel): Boolean {
+    val deleteModel = diff(old, new).deleteModel
+    val subTreeDeletes = deleteModel.getField("sub_tree_persons") as? SetFieldModel ?: return false
+    return subTreeDeletes.values.any { member ->
+        val memberEntity = member as? EntityModel ?: return@any false
+        val retained = new.findCorrespondingEntity(memberEntity) != null
+        retained && memberEntity.fields.values.any { !isKeyField(it) && isCompositionField(it) }
     }
 }

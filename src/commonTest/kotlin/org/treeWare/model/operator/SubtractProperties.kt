@@ -7,6 +7,7 @@ import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.emptyAddressBookTree
+import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.random.addressBookTrees
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -92,6 +93,35 @@ class SubtractProperties {
                 assertTrue(diffs.createModel.isEmpty())
                 assertTrue(diffs.updateModel.isEmpty())
             }
+        }
+    }
+
+    @Test
+    fun `set with annotated delete model equals subtract of delete model`() = runTest {
+        checkAll(
+            iterations = 20,
+            addressBookTrees(),
+            addressBookTrees()
+        ) { old, new ->
+            // Skip pairs that are ambiguous for any subtract implementation
+            // (same filter as the difference round-trip property).
+            if (hasAmbiguousRetainedEmpty(old, new)) return@checkAll
+            val forward = diff(old, new)
+            // Last-writer-wins: update values overwrite the old values.
+            val merged = addressBookRootEntityFactory(null)
+            union(listOf(old, forward.createModel, forward.updateModel), merged)
+
+            val viaSubtract = copyOf(merged)
+            subtract(viaSubtract, forward.deleteModel)
+            assertTrue(equals(viaSubtract, new))
+
+            // A DELETE-annotated delete model must achieve the same result
+            // through set().
+            val viaSet = copyOf(merged)
+            val setResponse = set(forward.annotateDeleteModel(), InMemorySetDelegate(viaSet), null)
+            assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+            assertTrue(equals(viaSet, new))
+            assertTrue(equals(viaSubtract, viaSet))
         }
     }
 }
