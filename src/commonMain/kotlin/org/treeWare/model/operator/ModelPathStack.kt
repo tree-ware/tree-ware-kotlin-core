@@ -49,8 +49,17 @@ class ModelPathStack {
             pathStack.addFirst("/")
             return
         }
+        // Keys are match identity for set elements, but an entity that is the
+        // value of a single field is matched by the field name, so its keys are
+        // ordinary values. Entity paths therefore omit single-field entity keys
+        // and stay stable when those keys change. Composition-key entities
+        // never contribute path segments either: their leaf keys are already
+        // flattened into the parent set element's path.
         val keys = if (isCompositionKey) EmptyKeys else entity.getKeyFields(true)
-        val newPart = getEntityPathPart(entity, keys.available)
+        val pathKeys =
+            if (entity.parent?.elementType == ModelElementType.SINGLE_FIELD) EmptyKeys
+            else keys
+        val newPart = getEntityPathPart(entity, pathKeys.available)
         val newPath = "$parentPath$newPart"
         keysStack.addFirst(keys)
         pathStack.addFirst(newPath)
