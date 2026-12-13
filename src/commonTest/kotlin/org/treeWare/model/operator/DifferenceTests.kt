@@ -4,13 +4,20 @@ import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.model.assertMatchesJson
 import org.treeWare.model.assertMatchesJsonString
 import org.treeWare.model.core.EntityModel
+import org.treeWare.model.core.SetFieldModel
+import org.treeWare.model.core.SingleFieldModel
+import org.treeWare.model.core.getCollectionField
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
+import org.treeWare.model.operator.set.aux.SetAux
+import org.treeWare.model.operator.set.aux.getSetAux
 import org.treeWare.util.readFile
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DifferenceTests {
@@ -1125,6 +1132,79 @@ class DifferenceTests {
             expectedDelete = readFile("model/operator/difference/mini_test_book_difference_delete_2_3.json"),
             expectedUpdate = readFile("model/operator/difference/mini_test_book_difference_update_2_3.json"),
         )
+    }
+
+    // endregion
+
+    // region toSetRequest and annotateDeleteModel
+
+    @Test
+    fun `toSetRequest must strip wholesale-deleted members to keys-only`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
+
+        val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+        val persons = getCollectionField(request, "persons") as SetFieldModel
+        assertEquals(1, persons.values.size)
+        val member = persons.values.first() as EntityModel
+        assertEquals(SetAux.DELETE, getSetAux(member))
+        // Keys-only: valued singles would violate the DELETE content contract
+        // and children are redundant for whole removal by key matching.
+        assertEquals(setOf("id"), member.fields.keys)
+    }
+
+    @Test
+    fun `annotateDeleteModel must mark DELETE and null valued singles`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "last_updated": "1587147731"
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
+
+        val annotated = difference(oldModel, newModel, ::addressBookRootEntityFactory).annotateDeleteModel()
+        assertEquals(SetAux.DELETE, getSetAux(annotated))
+        val lastUpdated = annotated.getField("last_updated") as SingleFieldModel
+        assertNull(lastUpdated.value)
+        assertTrue(validateSet(annotated).isEmpty())
+    }
+
+    @Test
+    fun `annotateDeleteModel of an empty delete model is empty and carries no aux`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = oldModel)
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "last_updated": "1587147731"
+            |}""".trimMargin(),
+            entity = newModel
+        )
+
+        val diff = difference(oldModel, newModel, ::addressBookRootEntityFactory)
+        assertTrue(diff.deleteModel.isEmpty())
+        val annotated = diff.annotateDeleteModel()
+        assertTrue(annotated.isEmpty())
+        assertNull(getSetAux(annotated))
     }
 
     // endregion
