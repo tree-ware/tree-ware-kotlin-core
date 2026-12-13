@@ -23,7 +23,9 @@ import org.treeWare.util.assertInDevMode
  * 2. Field constraints are met.
  * 3. Associations are valid.
  * 5. Nested set_ aux types are valid.
- * 6. Entities to be deleted do not contain child entities.
+ * 6. Entities to be deleted contain only keys, null-valued single fields
+ *    (field-deletion markers), and DELETE-marked composition children. Any
+ *    other valued single field under an active DELETE is an error.
  */
 class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
     val errors = mutableListOf<ElementModelError>()
@@ -87,12 +89,39 @@ class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>
 
     override fun visitSingleField(leaderField1: SingleFieldModel): TraversalAction {
         modelPathStack.pushField(leaderField1)
+        if (isCompositionField(leaderField1)) return validateCompositionField(leaderField1)
+        if (isValuedDeleteSingle(leaderField1)) {
+            errors.add(
+                ElementModelError(
+                    modelPathStack.peekModelPath(),
+                    "field must be null in a delete-request"
+                )
+            )
+            return TraversalAction.CONTINUE
+        }
         return when (getFieldType(leaderField1)) {
             FieldType.STRING -> validateSingleStringConstraints(leaderField1)
             FieldType.ASSOCIATION -> validateSingleAssociation(leaderField1)
-            FieldType.COMPOSITION -> validateCompositionField(leaderField1)
             else -> TraversalAction.CONTINUE
         }
+    }
+
+    /**
+     * Returns true if [field] is a valued non-key single field under an active
+     * DELETE, which the DELETE content contract forbids: only keys,
+     * null-valued singles (field-deletion markers), and DELETE-marked
+     * composition children may appear under an active DELETE.
+     *
+     * Contents of composition keys are identity, never deletion markers, so
+     * they are exempt.
+     */
+    private fun isValuedDeleteSingle(field: SingleFieldModel): Boolean {
+        if (setAuxStack.peekActive() != SetAux.DELETE) return false
+        if (isKeyField(field)) return false
+        if (field.value == null) return false
+        val parent = field.parent as? EntityModel ?: return false
+        if (isCompositionKey(parent)) return false
+        return true
     }
 
     override fun leaveSingleField(leaderField1: SingleFieldModel) {
