@@ -33,10 +33,11 @@ data class Difference(
      *
      * The three difference models themselves carry no `set_` aux. Aux is set
      * only on the returned set-request model: itself-created/deleted entities
-     * (recorded during difference()) get CREATE/DELETE, entities present in
-     * the update model get UPDATE, and ancestors with created/deleted single
-     * fields get UPDATE. Deleted single (non-composition) fields inside UPDATE
-     * parents are nulled. A null value is the deletion marker: validateSet
+     * (recorded during difference()) get CREATE/DELETE, entities with update
+     * content below get UPDATE, entities with created content below get
+     * UPDATE, and delete-only subtrees get DELETE. Deleted single
+     * (non-composition) fields inside UPDATE and DELETE parents are nulled.
+     * A null value is the deletion marker: validateSet
      * accepts it and SetDelegates detach the corresponding target field, so
      * the request both validates and roundtrips. Nulling a value (rather than
      * detaching the field) is safe during forEach traversal. Associations are
@@ -74,12 +75,21 @@ data class Difference(
                     nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
                     return TraversalAction.CONTINUE
                 }
-                // Ancestor with only created/deleted single fields (no update
-                // entries and not itself created/deleted) needs UPDATE so its
-                // primitives/associations are set via merge and its deleted
-                // fields are detached via their null markers.
-                if (hasCreatedOrDeletedSingles(mutable, createCorr, deleteCorr, updateCorr)) {
+                // Ancestors with created content anywhere below stay UPDATE so
+                // valued creates merge via the delegate.
+                if (createCorr != null && !createCorr.isEmpty()) {
                     mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
+                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                    return TraversalAction.CONTINUE
+                }
+                // Delete-only subtrees are marked DELETE with null markers.
+                // The correspondence models are subtree-aware (content below
+                // propagates up), so a DELETE ancestor never has update or
+                // create content below it and every descendant with delete
+                // content carries DELETE as well. Shells are retained since
+                // neither set() nor delete() prunes.
+                if (deleteCorr != null && !deleteCorr.isEmpty()) {
+                    mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
                     nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
                 }
                 return TraversalAction.CONTINUE
@@ -104,7 +114,6 @@ data class Difference(
      */
     fun annotateDeleteModel(): MutableEntityModel {
         val output = entityFactory(null)
-        copy(deleteModel, output)
         // NOTE: fully-qualified so this resolves to CopyKt.copy rather than
         // the copy() member generated for this data class.
         org.treeWare.model.operator.copy(deleteModel, output)
@@ -136,32 +145,14 @@ data class Difference(
         return output
     }
 
-    private fun hasCreatedOrDeletedSingles(
-        outputEntity: MutableEntityModel,
-        createParent: MutableEntityModel?,
-        deleteParent: MutableEntityModel?,
-        updateParent: MutableEntityModel?
-    ): Boolean {
-        outputEntity.fields.values.forEach { outputField ->
-            val single = outputField as? SingleFieldModel ?: return@forEach
-            if (single.value == null) return@forEach
-            if (isKeyField(single) || isCompositionField(single)) return@forEach
-            val fieldName = getFieldName(single)
-            val inCreate = createParent?.getField(fieldName) != null
-            val inDelete = deleteParent?.getField(fieldName) != null
-            val inUpdate = updateParent?.getField(fieldName) != null
-            if ((inCreate && !inDelete && !inUpdate) || (inDelete && !inCreate && !inUpdate)) return true
-        }
-        return false
-    }
-
     private fun nullDeletedSinglesIn(
         outputEntity: MutableEntityModel,
         createParent: MutableEntityModel?,
         deleteParent: MutableEntityModel?,
         updateParent: MutableEntityModel?
     ) {
-        if (getSetAux(outputEntity) != SetAux.UPDATE) return
+        val aux = getSetAux(outputEntity)
+        if (aux != SetAux.UPDATE && aux != SetAux.DELETE) return
         val deleteFieldsParent = deleteParent ?: return
         // Snapshot field names to avoid surprises while nulling values.
         val fieldNames = outputEntity.fields.keys.toList()

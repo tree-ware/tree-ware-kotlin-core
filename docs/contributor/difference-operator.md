@@ -34,14 +34,17 @@ Neither form carries `set_` aux data.
 
 `toSetRequest()` combines the three models into a validated set-request:
 itself-created entities get `create`, itself-deleted entities get `delete`
-stripped to keys-only (whole removal needs no more), entities with updates
-get `update`, and deleted singles inside `update` parents are nulled into
-field-deletion markers. `annotateDeleteModel()` exposes the delete side on
-its own: every entity in the delete model marked `delete`, valued non-key
-singles nulled, wholesale entities stripped to keys-only. Applying either
-result with `set()` removes exactly what `subtract()` removes on the same
-inputs (property-tested, modulo the ambiguous retained-empty inputs that no
-subtract implementation can resolve).
+stripped to keys-only (whole removal needs no more), entities with update or
+created content below get `update`, and delete-only subtrees get `delete`,
+with deleted singles nulled into field-deletion markers in both cases. Since
+neither `set()` nor `delete()` prunes, delete-only `delete` ancestors retain
+their shells, so the round-trip holds even for retained-empty pairs.
+`annotateDeleteModel()` exposes the delete side on its own: every entity in
+the delete model marked `delete`, valued non-key singles nulled, wholesale
+entities stripped to keys-only. Applying either result with `set()` removes
+exactly what `delete()` removes on the same inputs (property-tested with no
+ambiguity filter); `subtract()` agrees except that it prunes emptied shells
+(its conformance property keeps the ambiguity filter for those pairs).
 
 ### UPDATE
 
