@@ -42,10 +42,17 @@ data class Difference(
      * detaching the field) is safe during forEach traversal. Associations are
      * values: updating one replaces the old path completely, and deleting
      * one detaches the whole field.
+     *
+     * Itself-deleted (wholesale) entities are stripped to keys-only: the
+     * delegate removes them whole by key matching, so valued singles (which
+     * the DELETE content contract rejects) and children are redundant. The
+     * stripping runs after the aux-marking traversal since detaching fields
+     * during traversal is unsafe.
      */
     fun toSetRequest(): MutableEntityModel {
         val output = entityFactory(null)
         union(listOf(createModel, deleteModel, updateModel), output)
+        val wholesaleDeleted = mutableSetOf<MutableEntityModel>()
         val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
             override fun visitEntity(entity: EntityModel): TraversalAction {
                 val mutable = entity as? MutableEntityModel ?: return TraversalAction.CONTINUE
@@ -58,6 +65,7 @@ data class Difference(
                 val deleteCorr = deleteModel.findCorrespondingEntity(mutable) as? MutableEntityModel
                 if (deleteCorr != null && deletedEntities.contains(deleteCorr)) {
                     mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
+                    wholesaleDeleted.add(mutable)
                     return TraversalAction.CONTINUE
                 }
                 val updateCorr = updateModel.findCorrespondingEntity(mutable) as? MutableEntityModel
@@ -78,6 +86,53 @@ data class Difference(
             }
         }
         forEach(output, visitor, false)
+        wholesaleDeleted.forEach { stripToKeys(it) }
+        return output
+    }
+
+    /**
+     * Returns a copy of the delete model annotated as a DELETE set-request:
+     * every entity carries DELETE, valued non-key singles are nulled into
+     * field-deletion markers, and wholesale-deleted entities are stripped to
+     * keys-only. The result passes [validateSet] (except for members of
+     * sub_tree-granularity sets retained with composition deletions, which
+     * set-requests cannot express) and applying it with `set()` to the merged
+     * tree removes exactly what [subtract] removes.
+     *
+     * An empty delete model yields an empty request with no aux (there is
+     * nothing to set).
+     */
+    fun annotateDeleteModel(): MutableEntityModel {
+        val output = entityFactory(null)
+        copy(deleteModel, output)
+        // NOTE: fully-qualified so this resolves to CopyKt.copy rather than
+        // the copy() member generated for this data class.
+        org.treeWare.model.operator.copy(deleteModel, output)
+        if (output.isEmpty()) return output
+        val wholesaleDeleted = mutableSetOf<MutableEntityModel>()
+        val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+            override fun visitEntity(entity: EntityModel): TraversalAction {
+                val mutable = entity as? MutableEntityModel ?: return TraversalAction.CONTINUE
+                if (isCompositionKey(mutable)) return TraversalAction.CONTINUE
+                mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
+                val deleteCorr = deleteModel.findCorrespondingEntity(mutable) as? MutableEntityModel
+                if (deleteCorr != null && deletedEntities.contains(deleteCorr)) {
+                    wholesaleDeleted.add(mutable)
+                    return TraversalAction.CONTINUE
+                }
+                // Partially-deleted entity: null valued non-key singles into
+                // field-deletion markers. Keys are identity and composition
+                // children carry their own DELETE aux.
+                mutable.fields.values.forEach { field ->
+                    val single = field as? MutableSingleFieldModel ?: return@forEach
+                    if (isKeyField(single) || isCompositionField(single)) return@forEach
+                    if (single.value != null) single.setValue(null)
+                }
+                return TraversalAction.CONTINUE
+            }
+        }
+        forEach(output, visitor, false)
+        wholesaleDeleted.forEach { stripToKeys(it) }
         return output
     }
 
@@ -364,6 +419,19 @@ private class DifferenceVisitor(
 
         val associationsDifference = difference(oldModel, newModel, entityFactory)
         return !associationsDifference.isDifferent()
+    }
+}
+
+/**
+ * Detaches all non-key fields from [entity], leaving keys-only (composition
+ * keys are identity and are kept whole). Wholesale-deleted entities are
+ * removed whole by key matching, so anything beyond keys is redundant, and
+ * valued singles would violate the DELETE content contract.
+ */
+private fun stripToKeys(entity: MutableEntityModel) {
+    entity.fields.keys.toList().forEach { fieldName ->
+        val field = entity.getField(fieldName) as? MutableFieldModel ?: return@forEach
+        if (!isKeyField(field)) entity.detachField(field)
     }
 }
 
