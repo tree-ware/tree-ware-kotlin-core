@@ -9,12 +9,68 @@ import org.treeWare.model.emptyAddressBookTree
 import org.treeWare.model.mutateFirstNonKeyPrimitive
 import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.random.addressBookTrees
+import org.treeWare.model.traversal.AbstractLeader1ModelVisitor
+import org.treeWare.model.traversal.TraversalAction
+import org.treeWare.model.traversal.forEach
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private fun diff(old: EntityModel, new: EntityModel): Difference =
     difference(old, new, ::addressBookRootEntityFactory)
+
+/**
+ * Detects tree pairs that are ambiguous for any `subtract` implementation.
+ *
+ * A non-empty entity in [old] retained with no non-key fields in [new] (an
+ * emptied single entity or a key-only set member) produces identical
+ * `(merged, delete)` inputs to `subtract` as the entity being deleted
+ * outright, yet the first demands the emptied entity be left behind while the
+ * second demands it be removed. Such pairs are out of contract for `subtract`
+ * and are skipped by the round-trip property test.
+ *
+ * For example, with `advanced` (whose only field `border_color` is optional),
+ * both pairs below yield `delete = {"settings": {"advanced":
+ * {"border_color": "red"}}}` and `merged = old`, so `subtract` sees identical
+ * inputs but must produce different outputs:
+ *
+ *     // advanced retained but emptied: must keep `advanced: {}`
+ *     old = {"settings": {"last_name_first": true, "advanced": {"border_color": "red"}}}
+ *     new = {"settings": {"last_name_first": true, "advanced": {}}}
+ *
+ *     // advanced deleted outright: must detach `advanced`
+ *     old = {"settings": {"last_name_first": true, "advanced": {"border_color": "red"}}}
+ *     new = {"settings": {"last_name_first": true}}
+ *
+ * Likewise a key-only set member retained in [new] is indistinguishable from
+ * the member being deleted: both pairs below yield `delete = {"groups":
+ * [{"name": "g", "info": "x"}]}` and `merged = old`, but the first must leave
+ * `{"name": "g"}` behind while the second must remove the member:
+ *
+ *     old = {"groups": [{"name": "g", "info": "x"}]}
+ *     new = {"groups": [{"name": "g"}]}
+ *
+ *     old = {"groups": [{"name": "g", "info": "x"}]}
+ *     new = {}
+ */
+private fun hasAmbiguousRetainedEmpty(old: MutableEntityModel, new: MutableEntityModel): Boolean {
+    var ambiguous = false
+    val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+        override fun visitEntity(entity: EntityModel): TraversalAction {
+            if (ambiguous) return TraversalAction.ABORT_TREE
+            val oldHasNonKeys = entity.fields.values.any { !isKeyField(it) }
+            val counterpart = new.findCorrespondingEntity(entity) ?: return TraversalAction.CONTINUE
+            val newHasNonKeys = counterpart.fields.values.any { !isKeyField(it) }
+            if (oldHasNonKeys && !newHasNonKeys) {
+                ambiguous = true
+                return TraversalAction.ABORT_TREE
+            }
+            return TraversalAction.CONTINUE
+        }
+    }
+    forEach(old, visitor, false)
+    return ambiguous
+}
 
 private fun unionOf(trees: List<EntityModel>): MutableEntityModel {
     val output = addressBookRootEntityFactory(null)
@@ -167,26 +223,26 @@ class DifferenceProperties {
     }
 
     @Test
-    fun `union of old with create and update leaves only deletions against new`() = runTest {
+    fun `union of old with create and update and subtract of delete equals new`() = runTest {
         checkAll(
             iterations = 20,
             addressBookTrees(),
             addressBookTrees()
         ) { old, new ->
+            // Skip pairs that are ambiguous for any subtract implementation:
+            // a non-empty entity in `old` retained as an empty (or key-only
+            // set member) entity in `new` produces identical `(merged, delete)`
+            // inputs for "remove the whole entity" and "leave the emptied
+            // entity", yet those demand different outputs.
+            if (hasAmbiguousRetainedEmpty(old, new)) return@checkAll
             val forward = diff(old, new)
             // Last-writer-wins: update values overwrite the old values.
             val merged = unionOf(listOf(old, forward.createModel, forward.updateModel))
-            // Union never removes fields, so the merged tree can only differ
-            // from the new tree by the deleted fields.
-            val reDiff = diff(merged, new)
-            assertTrue(reDiff.createModel.isEmpty())
-            assertTrue(reDiff.updateModel.isEmpty())
-            assertTrue(equals(reDiff.deleteModel, forward.deleteModel))
-            // The same leftover viewed from the other side.
-            val backDiff = diff(new, merged)
-            assertTrue(backDiff.deleteModel.isEmpty())
-            assertTrue(backDiff.updateModel.isEmpty())
-            assertTrue(equals(backDiff.createModel, forward.deleteModel))
+            // Union never removes fields, so subtracting the deleted fields
+            // must yield the new tree exactly.
+            subtract(merged, forward.deleteModel)
+            assertTrue(equals(merged, new))
+            assertTrue(equals(new, merged))
         }
     }
 
