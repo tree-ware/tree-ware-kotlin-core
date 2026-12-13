@@ -123,20 +123,21 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must return errors if entities in a delete sub-tree do not have a set_ aux`() {
+        // Singles are nulled so that only the aux-placement errors below are
+        // reported (valued singles are rejected by the DELETE content
+        // contract).
         val modelJson = """
             |{
             |  "set_": "delete",
-            |  "name": "Super Heroes",
-            |  "last_updated": "1587147731",
             |  "settings": {
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
+            |    "last_name_first": null,
+            |    "encrypt_hero_name": null
             |  },
             |  "persons": [
             |    {
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark",
-            |      "last_name": "Kent"
+            |      "first_name": null,
+            |      "last_name": null
             |    },
             |    {
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd"
@@ -162,22 +163,23 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must return errors if a delete sub-tree contains non-delete set_ aux`() {
+        // The persons member without aux is nulled so that only the
+        // aux-placement errors below are reported (valued singles are
+        // rejected by the DELETE content contract).
         val modelJson = """
             |{
             |  "set_": "delete",
-            |  "name": "Super Heroes",
-            |  "last_updated": "1587147731",
             |  "settings__set_": "update",
             |  "settings": {
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
+            |    "last_name_first": null,
+            |    "encrypt_hero_name": null
             |  },
             |  "persons__set_": "create",
             |  "persons": [
             |    {
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark",
-            |      "last_name": "Kent"
+            |      "first_name": null,
+            |      "last_name": null
             |    },
             |    {
             |      "set_": "create",
@@ -206,22 +208,22 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must not return errors if a delete sub-tree contains only delete entities`() {
+        // Singles are nulled per the DELETE content contract (only keys,
+        // null-valued singles, and DELETE-marked composition children).
         val modelJson = """
             |{
             |  "set_": "delete",
-            |  "name": "Super Heroes",
-            |  "last_updated": "1587147731",
             |  "settings": {
             |    "set_": "delete",
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
+            |    "last_name_first": null,
+            |    "encrypt_hero_name": null
             |  },
             |  "persons": [
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark",
-            |      "last_name": "Kent"
+            |      "first_name": null,
+            |      "last_name": null
             |    },
             |    {
             |      "set_": "delete",
@@ -286,6 +288,9 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must not return errors if a sub-tree-granularity sub-tree has set_ aux only at the root`() {
+        // The DELETE member carries only keys and nulls per the DELETE
+        // content contract; its empty aux-less child is allowed under
+        // sub_tree granularity.
         val modelJson = """
             |{
             |  "sub_tree_persons": [
@@ -303,7 +308,7 @@ class ValidateSetAuxTests {
             |    {
             |      "set_": "delete",
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
-            |      "is_hero": false,
+            |      "is_hero": null,
             |      "hero_details": {
             |      }
             |    }
