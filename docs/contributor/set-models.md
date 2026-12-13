@@ -31,3 +31,16 @@ errors returned by the delegate are accumulated in the visitor and returned by t
 This is an interface that DB-specific tree-ware libraries need to implement. The `SetDelegateVisitor` has to be
 initialized with an instance of an implementation. The implementation will be passed information necessary for saving an
 entity as a table row in the DB. The delegate returns any errors that it runs into while writing to the DB.
+
+# DELETE semantics
+
+`SetRequestValidationVisitor` enforces the deletion content contract: under an active `delete`, entities may contain
+only keys, `null`-valued singles (field-deletion markers), and `delete`-marked composition children. Valued non-key
+singles are rejected; composition-key contents are exempt as identity.
+
+`InMemorySetDelegate` mirrors `subtract()`: a keys-only (or empty) `delete` request removes the whole entity, a
+request covering the whole target removes it as well, and any other `delete` request detaches only its `null`-marked
+singles (composition children are handled by their own `setEntity` calls) and prunes entities left with no non-key
+fields. An empty root `delete` request wipes the tree; any other root `delete` only detaches its `null` markers.
+`set()` with a `delete`-annotated request therefore achieves the same result as `subtract()` on the same fields
+(property-tested). `SetDelegate` implementations in other repositories still need the field-level follow-up.
