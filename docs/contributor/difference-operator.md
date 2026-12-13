@@ -28,6 +28,21 @@ first tree but not the second, and thus must be deleted. This ignores
 values in lists that exist in both the first and second trees, 
 which are instead handled in `updateModel`.
 
+Wholesale-deleted entities (recorded in `deletedEntities`) carry full
+copies; partially-deleted ancestors carry keys plus the deleted fields.
+Neither form carries `set_` aux data.
+
+`toSetRequest()` combines the three models into a validated set-request:
+itself-created entities get `create`, itself-deleted entities get `delete`
+stripped to keys-only (whole removal needs no more), entities with updates
+get `update`, and deleted singles inside `update` parents are nulled into
+field-deletion markers. `annotateDeleteModel()` exposes the delete side on
+its own: every entity in the delete model marked `delete`, valued non-key
+singles nulled, wholesale entities stripped to keys-only. Applying either
+result with `set()` removes exactly what `subtract()` removes on the same
+inputs (property-tested, modulo the ambiguous retained-empty inputs that no
+subtract implementation can resolve).
+
 ### UPDATE
 
 The `updateModel` tree contains all fields that exist in both trees 

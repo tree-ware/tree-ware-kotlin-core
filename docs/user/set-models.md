@@ -30,6 +30,29 @@ When an entity is marked for update, entities in its subtree can be marked for a
 When an entity is marked for deletion, it implies that the entire subtree needs to be deleted. If entities in the
 subtree are marked for a different set operation, errors are returned for those entities.
 
+# Deletion content contract
+
+An entity under an active `delete` may contain only the following:
+
+* key fields (any value; keys are identity and are never removed),
+* single non-key fields with a `null` value: a `null` is the field-deletion
+  marker and detaches the corresponding field,
+* composition children that are themselves marked `delete`.
+
+Any other valued non-key single field under `delete` is rejected. A `delete`
+entity with only keys (or no fields at all) deletes the whole entity. Any
+other `delete` entity removes only its `null`-marked singles and its
+`delete`-marked composition children, leaving the rest intact — the same
+result as `subtract()` on the same fields. The `delete` entity must still be
+repeated on every entity in a deleted subtree. Members of sets with
+`sub_tree` granularity are the exception: a delete request must specify only
+the root of such a member (keys only); sub-paths are rejected.
+
+Note: this contract is enforced by `validateSet` and the in-memory delegate
+in this repository. `SetDelegate` implementations in other repositories
+(MySQL, server) have not yet been updated to the field-level semantics and
+may still treat every `delete` as whole removal until their follow-up lands.
+
 # Roadmap
 
 * Moving recursive entities or entities under them from one parent to another
