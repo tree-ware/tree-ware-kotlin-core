@@ -27,8 +27,10 @@ for a different set operation, errors are returned for those entities.
 
 When an entity is marked for update, entities in its subtree can be marked for any other set operation.
 
-When an entity is marked for deletion, it implies that the entire subtree needs to be deleted. If entities in the
-subtree are marked for a different set operation, errors are returned for those entities.
+A `delete`-annotated entity with only keys (or no fields at all) deletes the whole entity, including its entire
+subtree. Any other `delete` entity removes only what it marks: `null`-valued fields are detached and
+`delete`-marked composition children are removed, while everything else is left intact. If entities in the subtree
+are marked for a different set operation, errors are returned for those entities.
 
 # Operators without aux data
 
@@ -42,27 +44,27 @@ The `union`, `subtract`, and `delete` operators work without `set_` aux data:
   by field removal are retained as shells, so deleting a tree from itself
   yields a skeleton of keys and empty shells rather than an empty tree.
 
-`delete()` takes the same shapes `Difference#annotateDeleteModel` emits (aux
-is ignored): keys-only entities remove the whole entity, `null` fields of
-any type (single or set) detach unconditionally, valued singles detach on
-match, and keys are never removed. Applying it to the merged tree reproduces
-the new tree for all inputs — shells are retained, so no ambiguity filter is
-needed. Dropped set fields are represented as `null` (e.g.
-`"persons": null`): a missing field is left alone, an empty array stays
-empty, and `null` detaches the whole field.
+`delete()` takes the shapes `Difference` emits in its delete model directly
+(no annotation needed; aux is ignored): keys-only entities remove the whole
+entity, `null` fields of any type (single or set) detach unconditionally,
+valued singles detach on match, and keys are never removed. Applying it to
+the merged tree reproduces the new tree for all inputs — shells are retained,
+so no ambiguity filter is needed. Dropped set fields are represented as
+`null` (e.g. `"persons": null`): a missing field is left alone, an empty
+array stays empty, and `null` detaches the whole field.
 
 # Deletion content contract
 
 An entity under an active `delete` may contain only the following:
 
 * key fields (any value; keys are identity and are never removed),
-* single non-key fields with a `null` value: a `null` is the field-deletion
-  marker and detaches the corresponding field,
+* single or set non-key fields with a `null` value: a `null` is the
+  field-deletion marker and detaches the corresponding field,
 * composition children that are themselves marked `delete`.
 
 Any other valued non-key single field under `delete` is rejected. A `delete`
 entity with only keys (or no fields at all) deletes the whole entity. Any
-other `delete` entity removes only its `null`-marked singles and its
+other `delete` entity removes only its `null`-marked fields and its
 `delete`-marked composition children, retaining the shell — the same result
 as `delete()` on the same fields. The `delete` entity must still be
 repeated on every entity in a deleted subtree. Members of sets with
