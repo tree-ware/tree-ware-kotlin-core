@@ -3,6 +3,7 @@ package org.treeWare.model.operator
 import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.model.assertMatchesJson
 import org.treeWare.model.assertMatchesJsonString
+import org.treeWare.model.copyOf
 import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.SetFieldModel
 import org.treeWare.model.core.SingleFieldModel
@@ -10,6 +11,7 @@ import org.treeWare.model.core.getCollectionField
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
+import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.operator.set.aux.SetAux
 import org.treeWare.model.operator.set.aux.getSetAux
 import org.treeWare.util.readFile
@@ -523,14 +525,11 @@ class DifferenceTests {
             |{
             |}""".trimMargin(),
             expectedCreate = null,
+            // A dropped set field is a null deletion marker rather than a
+            // wholesale copy.
             expectedDelete = """
             |{
-            |  "persons": [
-            |    {
-            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark"
-            |    }
-            |  ]
+            |  "persons": null
             |}""".trimMargin(),
             expectedUpdate = null,
         )
@@ -578,9 +577,11 @@ class DifferenceTests {
             |{
             |}""".trimMargin(),
             expectedCreate = null,
+            // A dropped set field is a null deletion marker even when the
+            // dropped set is empty.
             expectedDelete = """
             |{
-            |  "persons": []
+            |  "persons": null
             |}""".trimMargin(),
             expectedUpdate = null,
         )
@@ -945,25 +946,11 @@ class DifferenceTests {
             |{
             |}""".trimMargin(),
             expectedCreate = null,
+            // A dropped set field is a null deletion marker rather than a
+            // wholesale copy.
             expectedDelete = """
             |{
-            |  "persons": [
-            |    {
-            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "group": {
-            |        "groups": [
-            |          {
-            |            "name": "Group 1",
-            |            "sub_groups": [
-            |              {
-            |                "name": "Group 1 sub 1"
-            |              }
-            |            ]
-            |          }
-            |        ]
-            |      }
-            |    }
-            |  ]
+            |  "persons": null
             |}""".trimMargin(),
             expectedUpdate = null,
         )
@@ -1149,13 +1136,30 @@ class DifferenceTests {
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
             |      "first_name": "Clark",
             |      "last_name": "Kent"
+            |    },
+            |    {
+            |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
+            |      "first_name": "Lois",
+            |      "last_name": "Lane"
             |    }
             |  ]
             |}""".trimMargin(),
             entity = oldModel
         )
         val newModel = addressBookRootEntityFactory(null)
-        decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
+            |      "first_name": "Lois",
+            |      "last_name": "Lane"
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = newModel
+        )
 
         val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
         val persons = getCollectionField(request, "persons") as SetFieldModel
@@ -1165,6 +1169,37 @@ class DifferenceTests {
         // Keys-only: valued singles would violate the DELETE content contract
         // and children are redundant for whole removal by key matching.
         assertEquals(setOf("id"), member.fields.keys)
+    }
+
+    @Test
+    fun `toSetRequest must emit null for a dropped set field`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
+
+        val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+        assertEquals(SetAux.DELETE, getSetAux(request))
+        val persons = request.getField("persons") as SetFieldModel
+        assertTrue(persons.isNull)
+        // The null-marked request validates and detaches the whole field.
+        assertTrue(validateSet(request).isEmpty())
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
     }
 
     @Test

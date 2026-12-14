@@ -29,7 +29,9 @@ values in lists that exist in both the first and second trees,
 which are instead handled in `updateModel`.
 
 Wholesale-deleted entities (recorded in `deletedEntities`) carry full
-copies; partially-deleted ancestors carry keys plus the deleted fields.
+copies; partially-deleted ancestors carry keys plus the deleted fields;
+wholesale-dropped set fields carry a `null` deletion marker instead of a copy
+(members are matched by keys, so a copy would be unusable downstream).
 Neither form carries `set_` aux data.
 
 `toSetRequest()` combines the three models into a validated set-request:

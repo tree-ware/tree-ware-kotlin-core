@@ -102,14 +102,20 @@ private class PermitSetVisitor(
         } else leaveLeafField()
     }
 
-    override fun visitSetField(leaderField1: SetFieldModel, followerField1: SetFieldModel?): TraversalAction =
-        visitBranchField(leaderField1, followerField1)
+    override fun visitSetField(leaderField1: SetFieldModel, followerField1: SetFieldModel?): TraversalAction {
+        val action = visitBranchField(leaderField1, followerField1)
+        // Preserve null deletion markers (they carry no members to copy).
+        if (leaderField1.isNull) {
+            (permittedStack.first() as? MutableSetFieldModel)?.isNull = true
+        }
+        return action
+    }
 
     override fun leaveSetField(leaderField1: SetFieldModel, followerField1: SetFieldModel?) {
-        // Drop set field if it is empty.
+        // Drop set field if it is empty, but never a null deletion marker.
         permittedStack.first()?.also {
             val permittedSetField = it as MutableSetFieldModel
-            if (permittedSetField.isEmpty()) permittedSetField.detachFromParent()
+            if (permittedSetField.isEmpty() && !permittedSetField.isNull) permittedSetField.detachFromParent()
         }
         leaveBranchField()
     }

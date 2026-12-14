@@ -136,7 +136,9 @@ class DifferenceProperties {
             val differenceModels = diff(tree, emptyAddressBookTree)
             assertTrue(differenceModels.createModel.isEmpty())
             assertTrue(differenceModels.updateModel.isEmpty())
-            assertTrue(equals(differenceModels.deleteModel, tree))
+            // Singles are copied with values; dropped set fields are null
+            // deletion markers rather than copies.
+            assertTrue(deleteAllMatches(differenceModels.deleteModel, tree))
             assertTrue(differenceModels.isDifferent())
         }
     }
@@ -313,6 +315,32 @@ class DifferenceProperties {
             if (hasRetainedSubTreeCompositionDelete(old, new)) return@checkAll
             val errors = validateSet(forward.annotateDeleteModel())
             assertTrue(errors.isEmpty(), "validateSet errors: $errors")
+        }
+    }
+}
+
+/**
+ * Returns true if [deleted] has the same shape as [original] modulo set
+ * deletion markers: same fields, valued singles equal, single compositions
+ * compared recursively, and dropped set fields represented as null markers.
+ */
+private fun deleteAllMatches(deleted: EntityModel, original: EntityModel): Boolean {
+    if (deleted.fields.keys != original.fields.keys) return false
+    return deleted.fields.values.all { deletedField ->
+        val originalField = original.getField(getFieldName(deletedField)) ?: return@all false
+        when {
+            deletedField is SingleFieldModel && originalField is SingleFieldModel -> {
+                val deletedValue = deletedField.value
+                val originalValue = originalField.value
+                if (deletedValue == null || originalValue == null) deletedValue == null && originalValue == null
+                else if (deletedValue is EntityModel && originalValue is EntityModel) {
+                    deleteAllMatches(deletedValue, originalValue)
+                } else if (deletedValue is AssociationModel && originalValue is AssociationModel) {
+                    equals(deletedValue.value, originalValue.value)
+                } else deletedValue.matches(originalValue)
+            }
+            deletedField is SetFieldModel && originalField is SetFieldModel -> deletedField.isNull
+            else -> false
         }
     }
 }

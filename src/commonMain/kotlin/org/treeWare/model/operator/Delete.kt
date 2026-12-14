@@ -104,6 +104,12 @@ private class DeleteVisitor :
     ): TraversalAction {
         if (followerField1 == null) return TraversalAction.ABORT_SUB_TREE
         if (isKeyField(leaderField1)) return TraversalAction.ABORT_SUB_TREE
+        // A null value is the deletion marker: detach the whole set field
+        // unconditionally.
+        if (leaderField1.isNull) {
+            (followerField1 as? MutableFieldModel)?.detachFromParent()
+            return TraversalAction.ABORT_SUB_TREE
+        }
         return TraversalAction.CONTINUE
     }
 

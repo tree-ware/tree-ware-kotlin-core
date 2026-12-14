@@ -143,6 +143,9 @@ private class NonKeysVisitor(
     }
 
     override fun visitSetField(leaderField1: SetFieldModel): TraversalAction {
+        // Nulled sets are deletion markers handled by the delegate at the
+        // parent-entity level (there are no members to visit).
+        if (leaderField1.isNull) other.add(leaderField1)
         return TraversalAction.ABORT_SUB_TREE
     }
 }
