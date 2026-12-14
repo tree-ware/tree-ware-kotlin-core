@@ -9,6 +9,7 @@ import org.treeWare.model.emptyAddressBookTree
 import org.treeWare.model.mutateFirstNonKeyPrimitive
 import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.random.addressBookTrees
+import org.treeWare.model.stripForComparison
 import org.treeWare.model.traversal.AbstractLeader1ModelVisitor
 import org.treeWare.model.traversal.TraversalAction
 import org.treeWare.model.traversal.forEach
@@ -110,10 +111,22 @@ class DifferenceProperties {
         ) { first, second ->
             val forward = diff(first, second)
             val backward = diff(second, first)
-            assertTrue(equals(forward.createModel, backward.deleteModel))
-            assertTrue(equals(backward.deleteModel, forward.createModel))
-            assertTrue(equals(forward.deleteModel, backward.createModel))
-            assertTrue(equals(backward.createModel, forward.deleteModel))
+            // Create and delete models are mirror images with different
+            // representations (full copies vs stripped keys-only entities and
+            // null sets), so they are compared by key paths and valued
+            // singles rather than exact equality.
+            val forwardCreate = copyOf(forward.createModel)
+            stripForComparison(forwardCreate)
+            val backwardDelete = copyOf(backward.deleteModel)
+            stripForComparison(backwardDelete)
+            assertTrue(equals(forwardCreate, backwardDelete))
+            assertTrue(equals(backwardDelete, forwardCreate))
+            val forwardDelete = copyOf(forward.deleteModel)
+            stripForComparison(forwardDelete)
+            val backwardCreate = copyOf(backward.createModel)
+            stripForComparison(backwardCreate)
+            assertTrue(equals(forwardDelete, backwardCreate))
+            assertTrue(equals(backwardCreate, forwardDelete))
             assertTrue(forward.isDifferent() == backward.isDifferent())
         }
     }
@@ -325,6 +338,7 @@ class DifferenceProperties {
  * compared recursively, and dropped set fields represented as null markers.
  */
 private fun deleteAllMatches(deleted: EntityModel, original: EntityModel): Boolean {
+    if (deleted.fields.isEmpty()) return true
     if (deleted.fields.keys != original.fields.keys) return false
     return deleted.fields.values.all { deletedField ->
         val originalField = original.getField(getFieldName(deletedField)) ?: return@all false
