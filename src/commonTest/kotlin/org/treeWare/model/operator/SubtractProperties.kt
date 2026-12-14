@@ -3,6 +3,7 @@ package org.treeWare.model.operator
 import io.kotest.property.checkAll
 import kotlinx.coroutines.test.runTest
 import org.treeWare.metaModel.addressBookRootEntityFactory
+import org.treeWare.model.canonicalizeForSubtract
 import org.treeWare.model.copyOf
 import org.treeWare.model.core.*
 import org.treeWare.model.decodeJsonStringIntoEntity
@@ -103,17 +104,20 @@ class SubtractProperties {
             addressBookTrees(),
             addressBookTrees()
         ) { old, new ->
-            // Skip pairs that are ambiguous for any subtract implementation
-            // (same filter as the difference round-trip property).
-            if (hasAmbiguousRetainedEmpty(old, new)) return@checkAll
             val forward = diff(old, new)
             // Last-writer-wins: update values overwrite the old values.
             val merged = addressBookRootEntityFactory(null)
             union(listOf(old, forward.createModel, forward.updateModel), merged)
 
+            // set() retains shells while subtract() prunes them, so the
+            // subtract side is compared against the canonicalized tree
+            // instead of skipping ambiguous pairs.
+            val expected = copyOf(new)
+            canonicalizeForSubtract(expected, forward.deleteModel)
             val viaSubtract = copyOf(merged)
             subtract(viaSubtract, forward.deleteModel)
-            assertTrue(equals(viaSubtract, new))
+            assertTrue(equals(viaSubtract, expected))
+            assertTrue(equals(expected, viaSubtract))
 
             // A DELETE-annotated delete model must achieve the same result
             // through set().
@@ -121,7 +125,7 @@ class SubtractProperties {
             val setResponse = set(forward.annotateDeleteModel(), InMemorySetDelegate(viaSet), null)
             assertTrue(setResponse.isOk(), "set() failed: $setResponse")
             assertTrue(equals(viaSet, new))
-            assertTrue(equals(viaSubtract, viaSet))
+            assertTrue(equals(new, viaSet))
         }
     }
 }
