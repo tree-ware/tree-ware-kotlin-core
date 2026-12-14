@@ -14,8 +14,10 @@ import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
 import org.treeWare.model.encoder.encodeJson
 import org.treeWare.model.operator.copy
+import org.treeWare.model.traversal.AbstractLeader1Follower1ModelVisitor
 import org.treeWare.model.traversal.AbstractLeader1MutableModelVisitor
 import org.treeWare.model.traversal.TraversalAction
+import org.treeWare.model.traversal.forEach
 import org.treeWare.model.traversal.mutableForEach
 import org.treeWare.util.BigDecimal
 import org.treeWare.util.BigInteger
@@ -198,6 +200,66 @@ fun stripForComparison(root: MutableEntityModel) {
             if (!isKeyField(field)) entity.detachField(field as MutableFieldModel)
         }
     }
+}
+
+/**
+ * Canonicalizes [tree] the way subtract() would prune it given [deletions] as
+ * the removal spec: entities and set fields left with no non-key fields are
+ * removed, but only along paths present in [deletions] (untouched subtrees are
+ * kept even if empty). Keys, key entities and the root are never removed, and
+ * no values are compared — deletions are assumed to match, which holds when
+ * [deletions] comes from diffing against the tree [tree] was built from.
+ *
+ * Unlike skipping ambiguous pairs, this lets round-trip properties assert on
+ * every input: for pairs where subtract() retains everything, the canonical
+ * tree is identical to the input; where subtract() prunes retained shells,
+ * both sides prune the same way.
+ */
+fun canonicalizeForSubtract(tree: MutableEntityModel, deletions: EntityModel) {
+    val visitor = object : AbstractLeader1Follower1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+        override fun visitEntity(leaderEntity1: EntityModel, followerEntity1: EntityModel?): TraversalAction {
+            val follower = followerEntity1 as? MutableEntityModel ?: return TraversalAction.ABORT_SUB_TREE
+            if (isRootEntity(follower)) return TraversalAction.CONTINUE
+            val parentField = follower.parent as? MutableFieldModel ?: return TraversalAction.ABORT_SUB_TREE
+            if (isKeyField(parentField)) return TraversalAction.ABORT_SUB_TREE
+            return TraversalAction.CONTINUE
+        }
+
+        override fun leaveEntity(leaderEntity1: EntityModel, followerEntity1: EntityModel?) {
+            val follower = followerEntity1 as? MutableEntityModel ?: return
+            if (isRootEntity(follower)) return
+            val parentField = follower.parent as? MutableFieldModel ?: return
+            if (isKeyField(parentField)) return
+            if (follower.fields.values.any { !isKeyField(it) }) return
+            when (parentField.elementType) {
+                ModelElementType.SINGLE_FIELD -> parentField.parent?.detachField(parentField)
+                ModelElementType.SET_FIELD -> (parentField as? MutableSetFieldModel)?.removeValue(follower)
+                else -> return
+            }
+        }
+
+        override fun visitSingleField(
+            leaderField1: SingleFieldModel,
+            followerField1: SingleFieldModel?
+        ): TraversalAction {
+            if (followerField1 == null) return TraversalAction.ABORT_SUB_TREE
+            if (isKeyField(leaderField1)) return TraversalAction.ABORT_SUB_TREE
+            return TraversalAction.CONTINUE
+        }
+
+        override fun visitSetField(leaderField1: SetFieldModel, followerField1: SetFieldModel?): TraversalAction {
+            if (followerField1 == null) return TraversalAction.ABORT_SUB_TREE
+            if (isKeyField(leaderField1)) return TraversalAction.ABORT_SUB_TREE
+            return TraversalAction.CONTINUE
+        }
+
+        override fun leaveSetField(leaderField1: SetFieldModel, followerField1: SetFieldModel?) {
+            val follower = followerField1 as? MutableSetFieldModel ?: return
+            if (!follower.isEmpty()) return
+            follower.parent?.detachField(follower)
+        }
+    }
+    forEach(deletions, tree, visitor, false)
 }
 
 /** Returns `true` if a value was mutated. */

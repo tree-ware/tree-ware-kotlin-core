@@ -54,4 +54,5 @@ in `b` remove whole entities; equals-covered entities recurse instead of removin
 from `subtract()`). Deleting a tree from itself yields a skeleton of keys and empty shells. It takes the annotated
 shapes `Difference#annotateDeleteModel` emits (keys-only wholesale, `null`-marked partials) with aux ignored, so
 `delete(union(old, create, update), annotate(delete))` reproduces the new tree with no ambiguity filter. `subtract()`
-is unchanged and keeps its prune semantics and filter.
+is unchanged and keeps its prune semantics; its conformance properties compare against the canonicalized tree
+(`canonicalizeForSubtract`, which prunes the way `subtract()` would) instead of skipping ambiguous pairs.

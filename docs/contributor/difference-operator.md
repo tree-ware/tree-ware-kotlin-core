@@ -49,7 +49,8 @@ the delete model marked `delete`, valued non-key singles nulled, wholesale
 entities stripped to keys-only. Applying either result with `set()` removes
 exactly what `delete()` removes on the same inputs (property-tested with no
 ambiguity filter); `subtract()` agrees except that it prunes emptied shells
-(its conformance property keeps the ambiguity filter for those pairs).
+(its conformance properties compare against the canonicalized tree instead
+of skipping ambiguous pairs).
 
 ### UPDATE
 
