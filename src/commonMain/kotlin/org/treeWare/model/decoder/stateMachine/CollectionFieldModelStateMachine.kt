@@ -1,6 +1,7 @@
 package org.treeWare.model.decoder.stateMachine
 
 import org.treeWare.model.core.MutableFieldModel
+import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.util.assertInDevMode
 
 class CollectionFieldModelStateMachine(
@@ -38,9 +39,11 @@ class CollectionFieldModelStateMachine(
     }
 
     override fun decodeNullValue(): Boolean {
-        errors.add("Lists must not be null; use empty array [] instead")
+        // A null list is the deletion marker for a set field (detach the
+        // whole field), symmetric with null single values.
+        (collectionFieldModel as? MutableSetFieldModel)?.isNull = true
         // Remove self from stack
         stack.removeFirst()
-        return false
+        return true
     }
 }

@@ -41,8 +41,16 @@ private class UnionVisitor(
         modelStack.removeFirst()
     }
 
-    override fun visitSetField(leaderFieldList: List<SetFieldModel?>): TraversalAction =
-        visitField(leaderFieldList)
+    override fun visitSetField(leaderFieldList: List<SetFieldModel?>): TraversalAction {
+        val action = visitField(leaderFieldList)
+        // A null marker in any input propagates: null means "detach", the
+        // strongest signal. (In difference/toSetRequest flows nulls are
+        // disjoint from valued content.)
+        if (leaderFieldList.any { it?.isNull == true }) {
+            (modelStack.first() as? MutableSetFieldModel)?.isNull = true
+        }
+        return action
+    }
 
     override fun leaveSetField(leaderFieldList: List<SetFieldModel?>) {
         modelStack.removeFirst()

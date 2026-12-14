@@ -47,11 +47,16 @@ class ModelEncodingVisitor(
     override fun visitSetField(leaderField1: SetFieldModel): TraversalAction {
         val fieldName = getFieldName(leaderField1)
         encodeAuxs(fieldName, leaderField1)
+        if (leaderField1.isNull) {
+            wireFormatEncoder.encodeNullField(fieldName)
+            return TraversalAction.ABORT_SUB_TREE
+        }
         wireFormatEncoder.encodeListStart(fieldName)
         return TraversalAction.CONTINUE
     }
 
     override fun leaveSetField(leaderField1: SetFieldModel) {
+        if (leaderField1.isNull) return
         wireFormatEncoder.encodeListEnd()
     }
 
