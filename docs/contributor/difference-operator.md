@@ -28,11 +28,14 @@ first tree but not the second, and thus must be deleted. This ignores
 values in lists that exist in both the first and second trees, 
 which are instead handled in `updateModel`.
 
-Wholesale-deleted entities (recorded in `deletedEntities`) carry full
-copies; partially-deleted ancestors carry keys plus the deleted fields;
-wholesale-dropped set fields carry a `null` deletion marker instead of a copy
-(members are matched by keys, so a copy would be unusable downstream).
-Neither form carries `set_` aux data.
+Wholesale-deleted entities are stripped to keys-only at the source (keys are
+needed for matching; the values would only specify field-level removal and
+retain shells); partially-deleted ancestors carry keys plus valued deleted
+singles; wholesale-dropped set fields carry a `null` deletion marker instead
+of a copy (members are matched by keys, so a copy would be unusable
+downstream). Neither form carries `set_` aux data. This shape lets
+`delete()` consume the model directly with no annotation: keys-only entities
+whole-remove and `null` markers detach.
 
 `toSetRequest()` combines the three models into a validated set-request:
 itself-created entities get `create`, itself-deleted entities get `delete`

@@ -228,6 +228,11 @@ private class DifferenceVisitor(
         if (newEntity == null) {
             entityInclusions.inDelete = true
             copy(checkNotNull(oldEntity), deleteEntity)
+            // Strip wholesale-deleted entities to keys-only at the source so
+            // that delete() removes them whole without annotation (keys are
+            // needed for matching; values would only specify field-level
+            // removal and retain shells).
+            (deleteEntity as? MutableEntityModel)?.let { stripToKeys(it) }
             collectEntities(deleteEntity, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
@@ -378,6 +383,11 @@ private class DifferenceVisitor(
                 return TraversalAction.ABORT_SUB_TREE
             }
             copy(oldNonNullField, deleteField)
+            // Strip wholesale-dropped single fields to keys-only (or empty)
+            // so that delete() removes them whole without annotation.
+            (deleteField as? MutableSingleFieldModel)?.value?.let { value ->
+                if (value is MutableEntityModel && !isCompositionKey(value)) stripToKeys(value)
+            }
             collectEntities(deleteField, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }

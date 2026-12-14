@@ -11,6 +11,7 @@ import org.treeWare.model.core.getCollectionField
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
+import org.treeWare.model.stripForComparison
 import org.treeWare.model.operator.set.InMemorySetDelegate
 import org.treeWare.model.operator.set.aux.SetAux
 import org.treeWare.model.operator.set.aux.getSetAux
@@ -262,12 +263,11 @@ class DifferenceTests {
             |{
             |}""".trimMargin(),
             expectedCreate = null,
+            // A wholesale-dropped entity is stripped to keys-only (empty for
+            // keyless entities) so delete() removes it whole without aux.
             expectedDelete = """
             |{
-            |  "settings": {
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
-            |  }
+            |  "settings": {}
             |}""".trimMargin(),
             expectedUpdate = null,
         )
@@ -289,12 +289,11 @@ class DifferenceTests {
             |  "last_updated": "1587147731"
             |}""".trimMargin(),
             expectedCreate = null,
+            // A wholesale-dropped entity is stripped to keys-only (empty for
+            // keyless entities) so delete() removes it whole without aux.
             expectedDelete = """
             |{
-            |  "settings": {
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
-            |  }
+            |  "settings": {}
             |}""".trimMargin(),
             expectedUpdate = null,
         )
@@ -553,12 +552,13 @@ class DifferenceTests {
             |  ]
             |}""".trimMargin(),
             expectedCreate = null,
+            // A wholesale-dropped member is stripped to keys-only so
+            // delete() removes it whole without aux.
             expectedDelete = """
             |{
             |  "persons": [
             |    {
-            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark"
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f"
             |    }
             |  ]
             |}""".trimMargin(),
@@ -613,12 +613,13 @@ class DifferenceTests {
             |  ]
             |}""".trimMargin(),
             expectedCreate = null,
+            // A wholesale-dropped member is stripped to keys-only so
+            // delete() removes it whole without aux.
             expectedDelete = """
             |{
             |  "persons": [
             |    {
-            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": "Clark"
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f"
             |    }
             |  ]
             |}""".trimMargin(),
@@ -1088,7 +1089,16 @@ class DifferenceTests {
         val deleteOutput = output.deleteModel
 
         assertFalse(deleteOutput.isEmpty())
-        assertMatchesJson(deleteOutput, expectedCreateTestOutput, EncodePasswords.ALL)
+        // The flipped delete model is compared by key paths and valued
+        // singles: wholesale entities are stripped to keys-only and dropped
+        // sets are null markers, while the create golden holds full copies.
+        val expectedCreateModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(readFile(expectedCreateTestOutput), entity = expectedCreateModel)
+        stripForComparison(expectedCreateModel)
+        val strippedDelete = copyOf(deleteOutput)
+        stripForComparison(strippedDelete)
+        assertTrue(equals(strippedDelete, expectedCreateModel))
+        assertTrue(equals(expectedCreateModel, strippedDelete))
 
         assertTrue(createOutput.isEmpty())
     }

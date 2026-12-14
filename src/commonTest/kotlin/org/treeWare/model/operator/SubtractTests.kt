@@ -610,6 +610,29 @@ class SubtractTests {
     }
 
     @Test
+    fun `subtracting with a null set field detaches the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // A null set is a deletion marker (it cannot be matched by keys),
+        // symmetric with the delete() operator.
+        val nullHolder = addressBookRootEntityFactory(null)
+        val nullField = getOrNewMutableSetField(nullHolder, "persons")
+        nullField.isNull = true
+        subtract(a, nullHolder)
+        assertNull(a.getField("persons"))
+        assertTrue(getSingleString(a, "name") == "Test Book")
+    }
+
+    @Test
     fun `subtracting a set member without keys throws`() {
         val a = decode(
             """{

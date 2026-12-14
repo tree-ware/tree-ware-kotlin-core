@@ -160,6 +160,46 @@ fun copyOf(tree: MutableEntityModel): MutableEntityModel {
     return clone
 }
 
+/**
+ * Strips a create/delete model to its comparison shape in place: every set
+ * field is detached and every non-root entity whose parent is not a key
+ * field is stripped to keys-only (composition-key subtrees are kept whole).
+ * Keys-only wholesale entities and null sets need no handling since they
+ * carry no removable content.
+ *
+ * Used to compare create output against flipped delete output: the two are
+ * mirror images whose valued content differs by design (new values vs old
+ * values, stripped wholesale entities vs full copies, null markers vs full
+ * sets), so only the key paths are comparable.
+ */
+fun stripForComparison(root: MutableEntityModel) {
+    val setFields = mutableListOf<MutableFieldModel>()
+    val entities = mutableListOf<MutableEntityModel>()
+    val collector = object : AbstractLeader1MutableModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+        override fun visitMutableEntity(entity: MutableEntityModel): TraversalAction {
+            entities.add(entity)
+            return TraversalAction.CONTINUE
+        }
+
+        override fun visitMutableSetField(field: MutableSetFieldModel): TraversalAction {
+            setFields.add(field)
+            return TraversalAction.CONTINUE
+        }
+    }
+    mutableForEach(root, collector, false)
+    // Detach sets first so nested entities are not visited after removal.
+    setFields.forEach { it.detachFromParent() }
+    entities.forEach { entity ->
+        if (isRootEntity(entity)) return@forEach
+        val parent = entity.parent as? MutableFieldModel ?: return@forEach
+        if (isKeyField(parent)) return@forEach
+        entity.fields.keys.toList().forEach { fieldName ->
+            val field = entity.getField(fieldName) ?: return@forEach
+            if (!isKeyField(field)) entity.detachField(field as MutableFieldModel)
+        }
+    }
+}
+
 /** Returns `true` if a value was mutated. */
 fun mutateFirstNonKeyPrimitive(tree: MutableEntityModel): Boolean {
     val mutator = NonKeyPrimitiveMutator()

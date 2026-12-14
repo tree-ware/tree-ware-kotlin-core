@@ -66,6 +66,22 @@ class DeleteProperties {
     }
 
     @Test
+    fun `delete of merged raw delete model yields new without annotation`() = runTest {
+        checkAll(iterations = 20, addressBookTrees(), addressBookTrees()) { old, new ->
+            // The delete model itself carries an executable shape (stripped
+            // keys-only wholesale entities and null deletion markers), so no
+            // annotation step is needed and no ambiguity filter applies.
+            val forward = diff(old, new)
+            val merged = addressBookRootEntityFactory(null)
+            union(listOf(old, forward.createModel, forward.updateModel), merged)
+            val result = copyOf(merged)
+            delete(result, forward.deleteModel)
+            assertTrue(equals(result, new), "old=\n$old\nnew=\n$new\nresult=\n$result")
+            assertTrue(equals(new, result))
+        }
+    }
+
+    @Test
     fun `delete is idempotent`() = runTest {
         checkAll(
             iterations = 20,
