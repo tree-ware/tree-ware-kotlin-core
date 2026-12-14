@@ -13,7 +13,7 @@ data class Difference(
     val createModel: MutableEntityModel,
     val deleteModel: MutableEntityModel,
     val updateModel: MutableEntityModel,
-    private val entityFactory: EntityFactory
+    val entityFactory: EntityFactory
 ) {
     // Entities in createModel/deleteModel that were themselves created/deleted
     // (as opposed to ancestors of changed elements). Recorded during
