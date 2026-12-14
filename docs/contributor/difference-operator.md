@@ -29,28 +29,28 @@ values in lists that exist in both the first and second trees,
 which are instead handled in `updateModel`.
 
 Wholesale-deleted entities are stripped to keys-only at the source (keys are
-needed for matching; the values would only specify field-level removal and
-retain shells); partially-deleted ancestors carry keys plus valued deleted
-singles; wholesale-dropped set fields carry a `null` deletion marker instead
-of a copy (members are matched by keys, so a copy would be unusable
-downstream). Neither form carries `set_` aux data. This shape lets
-`delete()` consume the model directly with no annotation: keys-only entities
-whole-remove and `null` markers detach.
+needed for matching; values would only specify field-level removal and
+retain shells); partially-deleted ancestors and single fields carry keys
+plus their valued singles; wholesale-dropped set fields carry a `null`
+deletion marker instead of a copy (members are matched by keys, so a copy
+would be unusable downstream). Neither form carries `set_` aux data. This
+shape lets `delete()` consume the model directly with no annotation:
+keys-only entities whole-remove and `null` markers detach.
 
 `toSetRequest()` combines the three models into a validated set-request:
-itself-created entities get `create`, itself-deleted entities get `delete`
-stripped to keys-only (whole removal needs no more), entities with update or
-created content below get `update`, and delete-only subtrees get `delete`,
-with deleted singles nulled into field-deletion markers in both cases. Since
-neither `set()` nor `delete()` prunes, delete-only `delete` ancestors retain
-their shells, so the round-trip holds even for retained-empty pairs.
-`annotateDeleteModel()` exposes the delete side on its own: every entity in
-the delete model marked `delete`, valued non-key singles nulled, wholesale
-entities stripped to keys-only. Applying either result with `set()` removes
-exactly what `delete()` removes on the same inputs (property-tested with no
-ambiguity filter); `subtract()` agrees except that it prunes emptied shells
-(its conformance properties compare against the canonicalized tree instead
-of skipping ambiguous pairs).
+itself-created entities get `create`, and entities with update or created
+content below get `update`, while delete-only subtrees get `delete` (their
+valued singles are nulled into field-deletion markers and their null sets
+detach whole fields). Since neither `set()` nor `delete()` prunes,
+delete-only `delete` ancestors retain their shells, so the round-trip holds
+even for retained-empty pairs. `annotateDeleteModel()` exposes the delete
+side on its own: every entity in the delete model marked `delete` (valued
+singles nulled; already-stripped and `null` shapes pass through unchanged).
+Applying either result with `set()` removes exactly what `delete()` removes
+on the same inputs (property-tested with no ambiguity filter); `subtract()`
+agrees except that it prunes emptied shells (its conformance properties
+compare against the canonicalized tree instead of skipping ambiguous
+pairs).
 
 ### UPDATE
 

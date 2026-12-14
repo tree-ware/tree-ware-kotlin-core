@@ -35,8 +35,8 @@ entity as a table row in the DB. The delegate returns any errors that it runs in
 # DELETE semantics
 
 `SetRequestValidationVisitor` enforces the deletion content contract: under an active `delete`, entities may contain
-only keys, `null`-valued singles (field-deletion markers), and `delete`-marked composition children. Valued non-key
-singles are rejected; composition-key contents are exempt as identity.
+only keys, `null`-valued single or set fields (field-deletion markers), and `delete`-marked composition children.
+Valued non-key singles are rejected; composition-key contents are exempt as identity.
 
 `InMemorySetDelegate` mirrors `delete()`: a keys-only (or empty) `delete` request removes the whole entity, and any
 other `delete` request detaches only its `null`-marked fields — single or set — (non-null composition children are
@@ -51,8 +51,9 @@ field-level follow-up.
 `delete(a, b)` removes the fields `b` specifies from `a` without aux data and without pruning: entities emptied by
 field removal are retained as shells and emptied set fields are retained as well. Only keys-only (or empty) entities
 in `b` remove whole entities; equals-covered entities recurse instead of removing whole (the deliberate difference
-from `subtract()`). Deleting a tree from itself yields a skeleton of keys and empty shells. It takes the annotated
-shapes `Difference#annotateDeleteModel` emits (keys-only wholesale, `null`-marked partials) with aux ignored, so
-`delete(union(old, create, update), annotate(delete))` reproduces the new tree with no ambiguity filter. `subtract()`
-is unchanged and keeps its prune semantics; its conformance properties compare against the canonicalized tree
-(`canonicalizeForSubtract`, which prunes the way `subtract()` would) instead of skipping ambiguous pairs.
+from `subtract()`). Deleting a tree from itself yields a skeleton of keys and empty shells. It takes the shapes
+`Difference` emits in its delete model directly (keys-only wholesale entities, `null` markers for dropped fields,
+valued singles elsewhere) with aux ignored, so `delete(union(old, create, update), deleteModel)` reproduces the new
+tree with no ambiguity filter and no annotation step. `subtract()` is unchanged and keeps its prune semantics; its
+conformance properties compare against the canonicalized tree (`canonicalizeForSubtract`, which prunes the way
+`subtract()` would) instead of skipping ambiguous pairs.

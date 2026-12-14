@@ -23,8 +23,8 @@ import org.treeWare.model.traversal.forEach
  *   (An empty set member carries no keys to match by and is therefore
  *   malformed; see below.)
  * - Any other entity in [b] is removed recursively field-by-field (key fields
- *   in [b] are identity only and are skipped). A `null` single in [b] is a
- *   deletion marker and detaches the corresponding field in [a]
+ *   in [b] are identity only and are skipped). A `null` field of any kind in
+ *   [b] is a deletion marker and detaches the corresponding field in [a]
  *   unconditionally; any other single value in [b] detaches the corresponding
  *   field in [a] only when the values match. An association in [b] detaches
  *   the corresponding field in [a] when the association paths match.
@@ -32,12 +32,13 @@ import org.treeWare.model.traversal.forEach
  *   is the deliberate difference from [subtract], which detaches them).
  * - A set field in [a] left with no members is retained as an empty set.
  *
- * The shapes above are the shapes `Difference#annotateDeleteModel` emits
- * (keys-only for wholesale deletes, `null` markers for partial deletes),
- * minus the aux data, which `delete()` ignores entirely. Applying those
- * shapes with `delete()` to the merged tree reproduces the new tree for all
- * inputs, including the ambiguous retained-empty pairs that [subtract] must
- * skip: shells are retained rather than pruned.
+ * The shapes above are the shapes `Difference` emits directly (keys-only
+ * wholesale entities, `null` markers for dropped fields, valued singles
+ * elsewhere), so `delete(merged, deleteModel)` reproduces the new tree for
+ * all inputs with no annotation and no ambiguity filter: whole entities are
+ * removed by keys, `null`s detach unconditionally, and shells are retained
+ * rather than pruned. (`Difference#annotateDeleteModel` only adds `set_` aux
+ * on top, which `delete()` ignores.)
  *
  * Parts of [b] with no corresponding parts in [a] are ignored, so deleting
  * an empty tree is a no-op. The operation is idempotent.
