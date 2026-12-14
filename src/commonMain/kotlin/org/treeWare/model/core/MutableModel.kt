@@ -234,6 +234,8 @@ class MutableSetFieldModel(
     parent: MutableEntityModel,
     val valueFactory: FieldValueFactory,
 ) : MutableCollectionFieldModel(meta, parent), SetFieldModel {
+    override var isNull: Boolean = false
+
     private val linkedHashMap = LinkedHashMap<ElementModelId, MutableElementModel>()
     override val values get() = linkedHashMap.values
 

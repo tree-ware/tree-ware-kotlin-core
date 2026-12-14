@@ -122,6 +122,9 @@ private class CopyVisitor(
             val copyParent = modelStack.first() as MutableEntityModel
             copyParent.getOrNewField(leaderFieldName)
         }
+        if (leaderField1 is SetFieldModel && leaderField1.isNull) {
+            (copyField as? MutableSetFieldModel)?.isNull = true
+        }
         modelStack.addFirst(copyField)
         return TraversalAction.CONTINUE
     }

@@ -29,8 +29,14 @@ private class EqualsVisitor :
     override fun visitSingleField(leaderFieldList: List<SingleFieldModel?>): TraversalAction =
         visitElement(leaderFieldList)
 
-    override fun visitSetField(leaderFieldList: List<SetFieldModel?>): TraversalAction =
-        visitElement(leaderFieldList)
+    override fun visitSetField(leaderFieldList: List<SetFieldModel?>): TraversalAction {
+        // A nulled set equals only another nulled set: it is distinct from
+        // both a missing field (handled by visitElement) and an empty set
+        // (which would otherwise compare equal with no members to visit).
+        val nullStates = leaderFieldList.filterNotNull().map { it.isNull }.toSet()
+        if (nullStates.size > 1) return TraversalAction.ABORT_TREE
+        return visitElement(leaderFieldList)
+    }
 
     override fun visitPrimitive(leaderValueList: List<PrimitiveModel?>): TraversalAction =
         visitValue(leaderValueList)

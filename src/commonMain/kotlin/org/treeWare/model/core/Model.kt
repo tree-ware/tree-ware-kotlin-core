@@ -60,6 +60,14 @@ interface SingleFieldModel : FieldModel {
 interface CollectionFieldModel : FieldModel {
     val values: Collection<ElementModel>
 
+    /**
+     * Whether this field is explicitly nulled. A nulled collection is a
+     * deletion marker (detach the whole field), distinct from both a missing
+     * field (leave it alone) and an empty field (present but with no values).
+     */
+    val isNull: Boolean
+        get() = false
+
     override fun isEmpty(): Boolean = values.isEmpty()
     fun firstValue(): ElementModel?
     fun getValueMatching(that: ElementModel): ElementModel?

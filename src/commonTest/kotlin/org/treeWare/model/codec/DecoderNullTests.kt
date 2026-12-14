@@ -1,9 +1,13 @@
 package org.treeWare.model.codec
 
 import org.treeWare.metaModel.addressBookRootEntityFactory
+import org.treeWare.model.assertMatchesJsonString
+import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.decodeJsonStringIntoEntity
+import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.testRoundTrip
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class DecoderNullTests {
 
@@ -36,15 +40,20 @@ class DecoderNullTests {
     }
 
     @Test
-    fun `Decoding must fail for null composition-lists`() {
+    fun `Decoding must succeed for null composition-lists`() {
+        // A null set is the deletion marker for the whole field (detach it),
+        // symmetric with null single values.
         val modelJson = """
             |{
             |  "persons": null
             |}
         """.trimMargin()
-        val expectedDecodeErrors = listOf("Lists must not be null; use empty array [] instead")
         val model = addressBookRootEntityFactory(null)
-        decodeJsonStringIntoEntity(modelJson, expectedDecodeErrors = expectedDecodeErrors, entity = model)
+        decodeJsonStringIntoEntity(modelJson, entity = model)
+        val persons = model.getField("persons") as MutableSetFieldModel
+        assertTrue(persons.isNull)
+        assertTrue(persons.values.isEmpty())
+        assertMatchesJsonString(model, modelJson, EncodePasswords.NONE)
     }
 
     @Test
