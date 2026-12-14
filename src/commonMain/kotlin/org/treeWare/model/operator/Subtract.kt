@@ -131,6 +131,12 @@ private class SubtractVisitor :
     ): TraversalAction {
         if (followerField1 == null) return TraversalAction.ABORT_SUB_TREE
         if (isKeyField(leaderField1)) return TraversalAction.ABORT_SUB_TREE
+        // A null set is a deletion marker (it cannot be matched by keys):
+        // detach the whole follower set field.
+        if (leaderField1.isNull) {
+            (followerField1 as? MutableFieldModel)?.detachFromParent()
+            return TraversalAction.ABORT_SUB_TREE
+        }
         return TraversalAction.CONTINUE
     }
 

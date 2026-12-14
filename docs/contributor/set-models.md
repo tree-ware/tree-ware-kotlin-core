@@ -39,12 +39,12 @@ only keys, `null`-valued singles (field-deletion markers), and `delete`-marked c
 singles are rejected; composition-key contents are exempt as identity.
 
 `InMemorySetDelegate` mirrors `delete()`: a keys-only (or empty) `delete` request removes the whole entity, and any
-other `delete` request detaches only its `null`-marked singles (composition children are handled by their own
-`setEntity` calls), retaining the shell — nothing is ever pruned. An empty root `delete` request wipes the tree; any
-other root `delete` only detaches its `null` markers. `set()` with a `delete`-annotated request therefore achieves
-the same result as `delete()` on the same fields (property-tested), and the same result as `subtract()` except that
-emptied shells are retained instead of pruned (the subtract conformance property keeps the ambiguity filter for those
-pairs). `SetDelegate` implementations in other repositories still need the no-prune field-level follow-up.
+other `delete` request detaches only its `null`-marked fields — single or set — (non-null composition children are
+handled by their own `setEntity` calls), retaining the shell — nothing is ever pruned. An empty root `delete` request
+wipes the tree; any other root `delete` only detaches its `null` markers. `set()` with a `delete`-annotated request
+therefore achieves the same result as `delete()` on the same fields (property-tested). `permitSet()` preserves `null`
+markers through RBAC filtering. `SetDelegate` implementations in other repositories still need the no-prune
+field-level follow-up.
 
 # delete() operator
 

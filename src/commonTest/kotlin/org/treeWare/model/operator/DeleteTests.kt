@@ -382,6 +382,33 @@ class DeleteTests {
     }
 
     @Test
+    fun `deleting with a null set field detaches the field`() {
+        val a = decode(
+            """{
+            |  "name": "Test Book",
+            |  "settings": {
+            |    "last_name_first": true
+            |  },
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        // A null set is the deletion marker for the whole field, symmetric
+        // with null singles.
+        val nullHolder = addressBookRootEntityFactory(null)
+        val nullField = getOrNewMutableSetField(nullHolder, "persons")
+        nullField.isNull = true
+        delete(a, nullHolder)
+        assertNull(a.getField("persons"))
+        assertTrue(getSingleString(a, "name") == "Test Book")
+        assertNotNull(a.getField("settings"))
+    }
+
+    @Test
     fun `deleting a set member without keys throws`() {
         val a = decode(
             """{

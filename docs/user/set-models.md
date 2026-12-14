@@ -43,10 +43,13 @@ The `union`, `subtract`, and `delete` operators work without `set_` aux data:
   yields a skeleton of keys and empty shells rather than an empty tree.
 
 `delete()` takes the same shapes `Difference#annotateDeleteModel` emits (aux
-is ignored): keys-only entities remove the whole entity, `null` singles
-detach unconditionally, valued singles detach on match, and keys are never
-removed. Applying it to the merged tree reproduces the new tree for all
-inputs — shells are retained, so no ambiguity filter is needed.
+is ignored): keys-only entities remove the whole entity, `null` fields of
+any type (single or set) detach unconditionally, valued singles detach on
+match, and keys are never removed. Applying it to the merged tree reproduces
+the new tree for all inputs — shells are retained, so no ambiguity filter is
+needed. Dropped set fields are represented as `null` (e.g.
+`"persons": null`): a missing field is left alone, an empty array stays
+empty, and `null` detaches the whole field.
 
 # Deletion content contract
 

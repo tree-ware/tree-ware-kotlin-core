@@ -11,6 +11,7 @@ import org.treeWare.model.core.isAssociationField
 import org.treeWare.model.core.isCompositionField
 import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.core.MutableSingleFieldModel
+import org.treeWare.model.core.SetFieldModel
 import org.treeWare.model.core.SingleFieldModel
 import org.treeWare.model.core.getEntityFieldName
 import org.treeWare.model.core.getFieldName
@@ -71,7 +72,7 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
             // own setEntity calls. Composition-only requests must not wipe:
             // their singles (e.g. values set by updates) are left intact.
             SetAux.DELETE -> if (entity.fields.isEmpty()) inMemoryRoot.detachAllFields()
-            else detachNullSingles(inMemoryRoot, associations + other)
+            else detachNullFields(inMemoryRoot, associations + other)
         }
         return Response.Success
     }
@@ -139,7 +140,7 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                 // singles (composition children are handled by their own
                 // setEntity calls) and retains the shell, mirroring delete().
                 if (isKeysOnly(entity)) targetSetField.removeValue(existing)
-                else detachNullSingles(existing, entity.fields.values.toList())
+                else detachNullFields(existing, entity.fields.values.toList())
             }
         }
         return Response.Success
@@ -180,7 +181,7 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                 // singles (composition children are handled by their own
                 // setEntity calls) and retains the shell, mirroring delete().
                 if (isKeysOnly(entity)) existing.detachFromParent()
-                else detachNullSingles(existingEntity, entity.fields.values.toList())
+                else detachNullFields(existingEntity, entity.fields.values.toList())
             }
         }
         return Response.Success
@@ -194,18 +195,20 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
         entity.fields.values.all { isKeyField(it) }
 
     /**
-     * Detaches target fields for the null-valued, non-key singles in
-     * [requestFields] (field-deletion markers). Fields absent from the request
-     * are left intact to preserve merge semantics for sparse requests, and
-     * valued singles are ignored (validateSet rejects them in DELETE
-     * requests). Composition children are handled by their own setEntity
-     * calls. Key fields are identity and are never detached.
+     * Detaches target fields for the null-valued, non-key fields in
+     * [requestFields] (field-deletion markers), whether single or set fields.
+     * Fields absent from the request are left intact to preserve merge
+     * semantics for sparse requests, and valued singles are ignored
+     * (validateSet rejects them in DELETE requests). Non-null composition
+     * children are handled by their own setEntity calls. Key fields are
+     * identity and are never detached.
      */
-    private fun detachNullSingles(targetEntity: MutableEntityModel, requestFields: List<FieldModel>) {
+    private fun detachNullFields(targetEntity: MutableEntityModel, requestFields: List<FieldModel>) {
         requestFields.forEach { requestField ->
-            val single = requestField as? SingleFieldModel ?: return@forEach
-            if (single.value != null || isKeyField(single)) return@forEach
-            val fieldName = getFieldName(single)
+            val isNullSingle = requestField is SingleFieldModel && requestField.value == null
+            val isNullSet = requestField is SetFieldModel && requestField.isNull
+            if ((!isNullSingle && !isNullSet) || isKeyField(requestField)) return@forEach
+            val fieldName = getFieldName(requestField)
             (targetEntity.getField(fieldName) as? MutableFieldModel)?.let {
                 targetEntity.detachField(it)
             }
@@ -235,11 +238,14 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
     }
 
     private fun copyField(targetEntity: MutableEntityModel, requestField: FieldModel) {
-        // A single field present with a null value is the deletion marker
+        // A field present with a null value is the deletion marker
         // (produced by Difference#toSetRequest): detach the corresponding
         // target field instead of copying. Fields absent from the request are
         // still left intact to preserve merge semantics for sparse UPDATEs.
-        if (requestField is SingleFieldModel && requestField.value == null) {
+        // Key fields are identity and are never detached.
+        val isNullSingle = requestField is SingleFieldModel && requestField.value == null
+        val isNullSet = requestField is SetFieldModel && requestField.isNull
+        if ((isNullSingle || isNullSet) && !isKeyField(requestField)) {
             val fieldName = getFieldName(requestField)
             (targetEntity.getField(fieldName) as? MutableFieldModel)?.let {
                 targetEntity.detachField(it)

@@ -368,7 +368,16 @@ private class DifferenceVisitor(
         }
         if (newField == null) {
             fieldInclusions.inDelete = true
-            copy(checkNotNull(oldField), deleteField)
+            val oldNonNullField = checkNotNull(oldField)
+            if (oldNonNullField is SetFieldModel) {
+                // A dropped set field is a null deletion marker (detach the
+                // whole field) rather than a wholesale copy: members are
+                // matched by keys and nulls cannot be matched, so a copy
+                // would be unusable downstream.
+                (deleteField as? MutableSetFieldModel)?.isNull = true
+                return TraversalAction.ABORT_SUB_TREE
+            }
+            copy(oldNonNullField, deleteField)
             collectEntities(deleteField, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
