@@ -9,7 +9,7 @@ import org.treeWare.model.decodeJsonFileIntoEntity
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-class JsonBlobDecodeTest {
+class JsonBlobDecodeTests {
     @Test
     fun `JSON decoder decodes blob values`() {
         val addressBook = addressBookRootEntityFactory(null)

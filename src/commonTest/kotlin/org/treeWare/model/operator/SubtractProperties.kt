@@ -22,7 +22,7 @@ private fun decode(json: String): MutableEntityModel {
     return entity
 }
 
-private fun subtracted(a: MutableEntityModel, b: EntityModel): MutableEntityModel {
+private fun subtracted(a: EntityModel, b: EntityModel): MutableEntityModel {
     val result = copyOf(a)
     subtract(result, b)
     return result

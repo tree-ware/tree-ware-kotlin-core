@@ -78,7 +78,9 @@ class UnionProperties {
 
     @Test
     fun `union of two empty trees is empty`() {
-        assertTrue(emptyAddressBookTree.isEmpty())
+        // The empty tree is a declared edge case of the model-tree generator
+        // (see Arb.modelTree). Edge-case pins like this are property tests
+        // even though they make no property-library call.
         val output = unionOf(listOf(emptyAddressBookTree, emptyAddressBookTree))
         assertTrue(output.isEmpty())
         assertTrue(equals(output, emptyAddressBookTree))

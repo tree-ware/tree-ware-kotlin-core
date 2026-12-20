@@ -3,7 +3,6 @@ package org.treeWare.model.operator
 import io.kotest.property.checkAll
 import kotlinx.coroutines.test.runTest
 import org.treeWare.model.core.MutableElementModel
-import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.copyOf
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.getEncodedJsonString
@@ -67,12 +66,15 @@ class CopyProperties {
             if (tree.isEmpty()) return@checkAll
             val clone = copyOf(tree)
             val cloneJson = getEncodedJsonString(clone, EncodePasswords.ALL)
-            tree.detachAllFields()
-            assertTrue(tree.isEmpty())
-            // The copy is unchanged by mutating the original.
+            // Mutate a second independent copy: drawn trees are exposed as
+            // read-only EntityModel.
+            val original = copyOf(tree)
+            original.detachAllFields()
+            assertTrue(original.isEmpty())
+            // The first copy is unchanged by mutating the second copy.
             assertEquals(cloneJson, getEncodedJsonString(clone, EncodePasswords.ALL))
-            assertFalse(equals(tree, clone))
-            assertFalse(equals(clone, tree))
+            assertFalse(equals(original, clone))
+            assertFalse(equals(clone, original))
         }
     }
 

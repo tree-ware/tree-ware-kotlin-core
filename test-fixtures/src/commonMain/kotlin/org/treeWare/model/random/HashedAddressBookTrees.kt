@@ -5,6 +5,7 @@ import org.treeWare.metaModel.getResolvedRootMeta
 import org.treeWare.metaModel.newAddressBookMetaModel
 import org.treeWare.model.TestCipherV1
 import org.treeWare.model.TestHasherV1
+import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.core.MutableFieldModel
 
@@ -42,4 +43,4 @@ fun hashedAddressBookRootEntityFactory(parent: MutableFieldModel?) =
  */
 fun hashedAddressBookTrees(
     config: ModelTreeConfig = hashedAddressBookTreesConfig
-): Arb<MutableEntityModel> = Arb.modelTree(::hashedAddressBookRootEntityFactory, config)
+): Arb<EntityModel> = Arb.modelTree(::hashedAddressBookRootEntityFactory, config)

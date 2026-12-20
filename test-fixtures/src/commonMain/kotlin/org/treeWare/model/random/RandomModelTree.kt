@@ -3,7 +3,9 @@ package org.treeWare.model.random
 import io.kotest.property.Arb
 import io.kotest.property.RandomSource
 import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.arbitrary.withEdgecases
 import org.treeWare.model.core.EntityFactory
+import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.traversal.CreationConfig
 import org.treeWare.model.traversal.mutableCreationForEach
@@ -21,17 +23,20 @@ import kotlin.random.Random
  * and [ModelTreeConfig.maxSetSize]. Password values are hashed/encrypted when the
  * meta-model behind [rootFactory] configures a hasher/cipher, and left
  * unhashed/unencrypted otherwise.
+ *
+ * The empty tree (`rootFactory(null)` with no fields populated) is declared as
+ * an edge case, so property tests also cover identity/extreme inputs.
  */
 fun Arb.Companion.modelTree(
     rootFactory: EntityFactory,
     config: ModelTreeConfig = ModelTreeConfig()
-): Arb<MutableEntityModel> = arbitrary { rs ->
+): Arb<EntityModel> = arbitrary { rs ->
     val visitor = RandomCreationVisitor(RandomModelTreePolicy(rs.random))
     val root = rootFactory(null)
     mutableCreationForEach(root, CreationConfig(config.maxDepth, config.maxSetSize), visitor)
     visitor.populateAssociations(root)
     root
-}
+}.withEdgecases(rootFactory(null))
 
 // endregion
 

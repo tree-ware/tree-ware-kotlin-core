@@ -3,6 +3,7 @@ package org.treeWare.model.operator
 import io.kotest.property.checkAll
 import kotlinx.coroutines.test.runTest
 import org.treeWare.metaModel.addressBookRootEntityMeta
+import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
  * fields that are present in the original and `equals` would (correctly)
  * report inequality.
  */
-private fun clone(tree: MutableEntityModel): MutableEntityModel {
+private fun clone(tree: EntityModel): MutableEntityModel {
     val json = getEncodedJsonString(tree, EncodePasswords.ALL)
     val fresh = MutableEntityModel(addressBookRootEntityMeta, null)
     decodeJsonStringIntoEntity(json, entity = fresh)

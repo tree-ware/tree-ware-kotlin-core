@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-class HashedAddressBookTreesTests {
+class HashedAddressBookTreesProperties {
     @Test
     fun `factory and trees share singleton meta`() = runTest {
         assertSame(
