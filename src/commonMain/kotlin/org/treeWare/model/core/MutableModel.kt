@@ -95,48 +95,10 @@ open class MutableEntityModel(
     }
 
     /**
-     * Returns the entity from this root tree that corresponds to the specified entity
-     * from another tree, or null if there is no corresponding entity.
-     *
-     * The specified entity may be the root of the other tree or any of its descendants.
-     * Correspondence is determined by walking the parent links of the specified entity
-     * up to its root and then walking down from this root entity, matching single
-     * entities by field name and set entities by key values.
+     * Mutable view of [EntityModel.findCorrespondingEntity]: casts the result to [MutableEntityModel].
      */
-    fun findCorrespondingEntity(entity: EntityModel): MutableEntityModel? {
-        if (isRootEntity(entity)) return this
-        return findEntityByPath(entity.getPathFromRoot())
-    }
-
-    /**
-     * Returns the entity in this tree found by following the specified path, or null if
-     * there is no corresponding entity.
-     *
-     * The path must start at the root of another tree, with the first element corresponding
-     * to this root entity. Each subsequent element is matched by field name for single
-     * entities and by key values for set entities.
-     */
-    fun findEntityByPath(path: List<EntityModel>): MutableEntityModel? {
-        var targetCurrent = this
-        // The first element is the root of the other tree, which maps to this root entity.
-        for (index in 1 until path.size) {
-            val pathChild = path[index]
-            val fieldName = getEntityFieldName(pathChild) ?: return null
-            val targetField = targetCurrent.getField(fieldName) ?: return null
-            targetCurrent = when (targetField.elementType) {
-                ModelElementType.SINGLE_FIELD ->
-                    (targetField as? MutableSingleFieldModel)?.value as? MutableEntityModel
-                        ?: return null
-                ModelElementType.SET_FIELD -> try {
-                    (targetField as? MutableSetFieldModel)?.getValueMatching(pathChild) as? MutableEntityModel
-                } catch (e: MissingKeysException) {
-                    null
-                } ?: return null
-                else -> return null
-            }
-        }
-        return targetCurrent
-    }
+    override fun findCorrespondingEntity(entity: EntityModel): MutableEntityModel? =
+        super.findCorrespondingEntity(entity) as? MutableEntityModel
 
     override fun getKeyFields(flatten: Boolean): Keys {
         val availableKeys = mutableListOf<SingleFieldModel>()
