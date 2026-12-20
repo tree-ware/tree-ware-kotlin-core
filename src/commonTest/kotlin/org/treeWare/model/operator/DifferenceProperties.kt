@@ -308,7 +308,7 @@ private fun deleteAllMatches(deleted: EntityModel, original: EntityModel): Boole
  * model deletes composition content from. Such partial sub_tree deletes are
  * out of contract for DELETE set-requests.
  */
-private fun hasRetainedSubTreeCompositionDelete(old: MutableEntityModel, new: MutableEntityModel): Boolean {
+private fun hasRetainedSubTreeCompositionDelete(old: EntityModel, new: EntityModel): Boolean {
     val deleteModel = diff(old, new).deleteModel
     val subTreeDeletes = deleteModel.getField("sub_tree_persons") as? SetFieldModel ?: return false
     return subTreeDeletes.values.any { member ->

@@ -17,6 +17,9 @@ private fun decode(json: String): MutableEntityModel {
     return entity
 }
 
+private fun diff(old: EntityModel, new: EntityModel): Difference =
+    difference(old, new, ::addressBookRootEntityFactory)
+
 class DeleteTests {
     @Test
     fun `deleting a matching single field removes the field`() {
@@ -437,5 +440,31 @@ class DeleteTests {
         assertFailsWith<IllegalArgumentException> {
             delete(a, keyless)
         }
+    }
+
+    @Test
+    fun `delete of merged annotated delete model yields new for a dropped set field`() {
+        // Random trees never drop whole set fields, so this hand-written
+        // pair pins the null-marker round-trip explicitly.
+        val old = decode(
+            """{
+            |  "name": "Test Book",
+            |  "persons": [
+            |    {
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ]
+            |}""".trimMargin()
+        )
+        val new = decode("""{ "name": "Test Book" }""")
+        val forward = diff(old, new)
+        val merged = addressBookRootEntityFactory(null)
+        union(listOf(old, forward.createModel, forward.updateModel), merged)
+        val result = copyOf(merged)
+        delete(result, forward.annotateDeleteModel())
+        assertTrue(equals(result, new))
+        assertTrue(equals(new, result))
     }
 }

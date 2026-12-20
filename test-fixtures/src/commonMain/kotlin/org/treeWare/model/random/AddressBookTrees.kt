@@ -5,6 +5,7 @@ import org.treeWare.metaModel.addressBookRootEntityFactory
 import org.treeWare.metaModel.getResolvedRootMeta
 import org.treeWare.metaModel.newAddressBookMetaModel
 import org.treeWare.model.core.EntityFactory
+import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.core.MutableFieldModel
 
@@ -28,7 +29,7 @@ import org.treeWare.model.core.MutableFieldModel
  * [hashedAddressBookTrees] instead, which is backed by the single shared
  * [hashedAddressBookRootEntityMeta].
  */
-fun addressBookTrees(config: ModelTreeConfig = ModelTreeConfig()): Arb<MutableEntityModel> {
+fun addressBookTrees(config: ModelTreeConfig = ModelTreeConfig()): Arb<EntityModel> {
     if (config.hasher == null && config.cipher == null) return Arb.modelTree(::addressBookRootEntityFactory, config)
     val rootMeta = newAddressBookMetaModel(config.hasher, config.cipher).metaModel
         ?.let { getResolvedRootMeta(it) }
