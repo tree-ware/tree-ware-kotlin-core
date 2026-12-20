@@ -9,6 +9,7 @@ import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.operator.ErrorCode
 import org.treeWare.model.operator.Response
 import org.treeWare.model.operator.set
+import org.treeWare.model.operator.validateSet
 import org.treeWare.model.operator.set.aux.SET_AUX_NAME
 import org.treeWare.model.operator.set.aux.SetAuxStateMachine
 import kotlin.test.Test
@@ -410,6 +411,84 @@ class InMemorySetDelegateTests {
         assertIs<Response.Success>(deleteResponse)
         val expectedJson = """
             |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": []
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must retain shells when delete is repeated on every entity`() {
+        // The pre-0.5.5.0 explicit subtree-delete shape (every entity marked
+        // `delete`, keys-only leaves) is still accepted by `validateSet`.
+        // Keys-only entities are removed whole, but every entity that names
+        // children is only field-deleted, so branch shells are retained (the
+        // delegate never prunes), mirroring `delete()` on the same model.
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ],
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        val requestJson = """
+            |{
+            |  "set_": "delete",
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id": "$CLARK_ID"
+            |    }
+            |  ],
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "set_": "delete",
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        val request = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            requestJson,
+            multiAuxDecodingStateMachineFactory = auxDecodingFactory,
+            entity = request
+        )
+        assertTrue(validateSet(request).isEmpty(), "Explicit subtree delete must be valid")
+        val deleteResponse = set(request, InMemorySetDelegate(inMemoryRoot), null)
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "persons": [],
             |  "groups": [
             |    {
             |      "name": "DC",
