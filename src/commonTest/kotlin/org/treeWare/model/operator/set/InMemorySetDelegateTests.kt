@@ -368,7 +368,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must remove nested entities but retain the emptied parent`() {
+    fun `delete must remove nested entities and the emptied parent`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -386,9 +386,9 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // The nested sub-group is removed by its own keys-only DELETE, while
-        // the parent is field-level (not keys-only) and its emptied shell is
-        // retained, mirroring delete().
+        // The nested sub-group is removed by its own keys-only DELETE, which
+        // empties the parent, so the parent is removed whole as well: a
+        // subtree is only deleted when the request explicitly empties it.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
@@ -411,10 +411,59 @@ class InMemorySetDelegateTests {
         assertIs<Response.Success>(deleteResponse)
         val expectedJson = """
             |{
+            |  "groups": []
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must fail when a keys-only delete leaves composition children`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
             |  "groups": [
             |    {
             |      "name": "DC",
-            |      "sub_groups": []
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // The sparse keys-only DELETE names the group but does not empty its
+        // subtree, so the delete fails and nothing is deleted (mirroring the
+        // MySQL foreign-key rejection of a parent-row delete with leftover
+        // child rows).
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC"
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertSetError(deleteResponse, "/groups/DC", "has children or source entity")
+        val expectedJson = """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
             |    }
             |  ]
             |}
@@ -423,12 +472,77 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must retain shells when delete is repeated on every entity`() {
+    fun `delete must fail when an explicit delete omits a composition child`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        },
+            |        {
+            |          "name": "Batman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // Superman is listed but Batman is not, so the request does not empty
+        // the subtree and the delete of DC fails. Unlike the MySQL delegate
+        // (which rolls the whole transaction back), the in-memory delegate
+        // has no transaction: Superman's bottoms-up delete is already applied
+        // when DC fails.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "set_": "delete",
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertSetError(deleteResponse, "/groups/DC", "has children or source entity")
+        val expectedJson = """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Batman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must remove the whole subtree when delete is repeated on every entity`() {
         // The pre-0.5.5.0 explicit subtree-delete shape (every entity marked
         // `delete`, keys-only leaves) is still accepted by `validateSet`.
-        // Keys-only entities are removed whole, but every entity that names
-        // children is only field-deleted, so branch shells are retained (the
-        // delegate never prunes), mirroring `delete()` on the same model.
+        // Keys-only entities are removed whole, and entities emptied by the
+        // listed deletions are removed whole as well: a subtree is only
+        // deleted when the request explicitly empties it. Unlike `delete()`,
+        // which retains shells, `set()` removes fully-emptied entities.
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -489,12 +603,7 @@ class InMemorySetDelegateTests {
             |{
             |  "name": "Super Heroes",
             |  "persons": [],
-            |  "groups": [
-            |    {
-            |      "name": "DC",
-            |      "sub_groups": []
-            |    }
-            |  ]
+            |  "groups": []
             |}
         """.trimMargin()
         assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)

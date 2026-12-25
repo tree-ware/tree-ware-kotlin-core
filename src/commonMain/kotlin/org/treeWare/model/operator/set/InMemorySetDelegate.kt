@@ -1,5 +1,6 @@
 package org.treeWare.model.operator.set
 
+import org.treeWare.model.core.AssociationModel
 import org.treeWare.model.core.EntityModel
 import org.treeWare.model.core.FieldModel
 import org.treeWare.model.core.Keys
@@ -8,7 +9,6 @@ import org.treeWare.model.core.ModelElementType
 import org.treeWare.model.core.MutableEntityModel
 import org.treeWare.model.core.MutableFieldModel
 import org.treeWare.model.core.isAssociationField
-import org.treeWare.model.core.isCompositionField
 import org.treeWare.model.core.MutableSetFieldModel
 import org.treeWare.model.core.MutableSingleFieldModel
 import org.treeWare.model.core.SetFieldModel
@@ -24,6 +24,7 @@ import org.treeWare.model.operator.ErrorCode
 import org.treeWare.model.operator.Response
 import org.treeWare.model.operator.copy
 import org.treeWare.model.operator.set.aux.SetAux
+import org.treeWare.model.operator.set.aux.getSetAux
 
 /**
  * A [SetDelegate] that applies set-operations to an in-memory mutable model.
@@ -34,6 +35,25 @@ import org.treeWare.model.operator.set.aux.SetAux
  * (non-composition) fields are copied for each entity.
  */
 class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDelegate {
+    /**
+     * Buffered DELETE requests (applied bottoms-up in [end]). A subtree is
+     * only deleted when the request explicitly empties it: every composition
+     * descendant must be listed for deletion (or the target must already be
+     * empty of composition content). Buffering defers the emptiness check
+     * until children requested later in traversal have been applied, mirroring
+     * how the MySQL delegate issues row deletes leaf-first and lets foreign
+     * keys reject parents with leftover children.
+     */
+    private data class PendingDelete(
+        val requestEntity: EntityModel,
+        val requestParentEntity: EntityModel,
+        val fieldName: String,
+        val isSetField: Boolean,
+        val entityPath: String
+    )
+
+    private val pendingDeletes = mutableListOf<PendingDelete>()
+
     override fun begin(): Response = Response.Success
 
     override fun setEntity(
@@ -54,7 +74,15 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
         error(entityPath, e.message ?: "unable to set entity")
     }
 
-    override fun end(): Response = Response.Success
+    override fun end(): Response {
+        val errors = mutableListOf<ElementModelError>()
+        // Traversal visits parents before children, so the reversed buffering
+        // order applies deletes bottoms-up: children first, parents last.
+        for (pending in pendingDeletes.asReversed()) applyPendingDelete(pending, errors)
+        pendingDeletes.clear()
+        return if (errors.isEmpty()) Response.Success
+        else Response.ErrorList(ErrorCode.CLIENT_ERROR, errors)
+    }
 
     // Helpers
 
@@ -90,10 +118,22 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
             ?: return error(entityPath, "entity has no field name")
         val requestParentEntity = requestParentField.parent
             ?: return error(entityPath, "parent field has no parent entity")
+        if (setAux == SetAux.DELETE) {
+            // Buffer DELETEs for bottoms-up application in end(), where the
+            // emptiness check can see children requested later in traversal.
+            pendingDeletes.add(
+                PendingDelete(
+                    entity,
+                    requestParentEntity,
+                    fieldName,
+                    requestParentField.elementType == ModelElementType.SET_FIELD,
+                    entityPath
+                )
+            )
+            return Response.Success
+        }
         val targetParent = inMemoryRoot.findCorrespondingEntity(requestParentEntity)
-            ?: // A delete for a missing ancestor is a no-op: the entity is already gone.
-            return if (setAux == SetAux.DELETE) Response.Success
-            else error(entityPath, "parent entity not found")
+            ?: return error(entityPath, "parent entity not found")
         return if (requestParentField.elementType == ModelElementType.SET_FIELD) {
             setSetEntity(setAux, entity, entityPath, targetParent, fieldName, associations, other)
         } else {
@@ -125,23 +165,9 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                     ?: return error(entityPath, "entity not found")
                 copyFields(existing, associations + other)
             }
-            SetAux.DELETE -> {
-                // A delete for a missing entity is a no-op: the entity is already gone.
-                // This also handles children of an already-deleted parent.
-                if (targetSetField == null) return Response.Success
-                val existing = try {
-                    targetSetField.getValueMatching(entity) as? MutableEntityModel
-                } catch (e: MissingKeysException) {
-                    // Requests without keys cannot be matched.
-                    return Response.Success
-                } ?: return Response.Success
-                // A keys-only request specifies the member itself and removes
-                // it whole. Any other request removes only its null-valued
-                // singles (composition children are handled by their own
-                // setEntity calls) and retains the shell, mirroring delete().
-                if (isKeysOnly(entity)) targetSetField.removeValue(existing)
-                else detachNullFields(existing, entity.fields.values.toList())
-            }
+            // DELETE requests are buffered in setNonRootEntity and applied
+            // bottoms-up in end(), so this branch is unreachable.
+            else -> return error(entityPath, "unsupported set aux")
         }
         return Response.Success
     }
@@ -168,24 +194,154 @@ class InMemorySetDelegate(private val inMemoryRoot: MutableEntityModel) : SetDel
                     ?: return error(entityPath, "entity not found")
                 copyFields(existingEntity, associations + other)
             }
-            SetAux.DELETE -> {
-                val existing = targetParent.getField(fieldName) as? MutableSingleFieldModel
-                val existingEntity = existing?.value as? MutableEntityModel
-                // A delete for a missing entity is a no-op: the entity is already gone.
-                if (existingEntity == null) {
-                    existing?.detachFromParent()
-                    return Response.Success
-                }
-                // A keys-only request specifies the entity itself and detaches
-                // the field. Any other request removes only its null-valued
-                // singles (composition children are handled by their own
-                // setEntity calls) and retains the shell, mirroring delete().
-                if (isKeysOnly(entity)) existing.detachFromParent()
-                else detachNullFields(existingEntity, entity.fields.values.toList())
-            }
+            // DELETE requests are buffered in setNonRootEntity and applied
+            // bottoms-up in end(), so this branch is unreachable.
+            else -> return error(entityPath, "unsupported set aux")
         }
         return Response.Success
     }
+
+    /**
+     * Applies one buffered DELETE bottoms-up (children were requested later in
+     * traversal, so they have already been applied). A subtree is only deleted
+     * when the request explicitly empties it:
+     * - a keys-only request names the entity itself and removes it whole, but
+     *   fails when the stored entity still holds composition content (mirroring
+     *   the MySQL foreign-key rejection of a parent-row delete with leftover
+     *   child rows);
+     * - any other request first detaches its null-marked fields and applies
+     *   its DELETE-marked composition children (handled by their own buffered
+     *   deletes), then removes the entity whole when nothing remains, retains
+     *   the shell when only unmentioned singles remain, and fails when
+     *   composition content remains that the request did not list.
+     * A delete for a missing entity (or for a child of an already-deleted
+     * parent) is a no-op success.
+     */
+    private fun applyPendingDelete(pending: PendingDelete, errors: MutableList<ElementModelError>) {
+        val targetParent = inMemoryRoot.findCorrespondingEntity(pending.requestParentEntity)
+            ?: return
+        if (pending.isSetField) {
+            val targetSet = targetParent.getField(pending.fieldName) as? MutableSetFieldModel ?: return
+            val existing = try {
+                targetSet.getValueMatching(pending.requestEntity) as? MutableEntityModel
+            } catch (e: MissingKeysException) {
+                // Requests without keys cannot be matched.
+                return
+            } ?: return
+            applyDeleteToTarget(existing, pending.requestEntity, pending.entityPath, errors) {
+                targetSet.removeValue(existing)
+            }
+        } else {
+            val existingField = targetParent.getField(pending.fieldName) as? MutableSingleFieldModel ?: return
+            val existingEntity = existingField.value as? MutableEntityModel
+            if (existingEntity == null) {
+                existingField.detachFromParent()
+                return
+            }
+            applyDeleteToTarget(existingEntity, pending.requestEntity, pending.entityPath, errors) {
+                existingField.detachFromParent()
+            }
+        }
+    }
+
+    private fun applyDeleteToTarget(
+        target: MutableEntityModel,
+        request: EntityModel,
+        entityPath: String,
+        errors: MutableList<ElementModelError>,
+        removeWhole: () -> Unit
+    ) {
+        if (isKeysOnly(request)) {
+            if (hasBlockingContent(target)) {
+                errors.add(ElementModelError(entityPath, "unable to delete: has children or source entity"))
+                return
+            }
+            removeWhole()
+            return
+        }
+        if (!hasDeleteChildren(request)) {
+            // A null-marker-only partial delete detaches the marked fields
+            // and always retains the shell.
+            detachNullFields(target, request.fields.values.toList())
+            return
+        }
+        detachNullFields(target, request.fields.values.toList())
+        if (hasBlockingContent(target)) {
+            errors.add(ElementModelError(entityPath, "unable to delete: has children or source entity"))
+            return
+        }
+        if (hasAnyContent(target)) return
+        removeWhole()
+    }
+
+    /**
+     * Returns true if [target] holds composition content in other tables (or
+     * documents): child entities or non-empty composition sets. Same-row
+     * content (non-composition singles, including associations, which are
+     * cleared or removed with the parent) never blocks. Incoming association
+     * references from other entities cannot be seen here and are not checked
+     * (the MySQL foreign keys still reject those).
+     */
+    private fun hasBlockingContent(target: MutableEntityModel): Boolean =
+        target.fields.values.any { field ->
+            if (isKeyField(field)) false
+            else when (field) {
+                is SingleFieldModel -> {
+                    val value = field.value
+                    value is EntityModel && !isCompositionKey(value)
+                }
+                is SetFieldModel -> !field.isNull &&
+                    field.values.any { it is EntityModel }
+                else -> false
+            }
+        }
+
+    /**
+     * Returns true if [target] holds any non-key content at all (singles with
+     * values or non-empty sets, excluding associations). Outgoing association
+     * references die with a whole-removed parent (and incoming references are
+     * enforced by foreign keys in database backends, not here), so they
+     * neither block whole removal nor retain a shell on their own. Used to
+     * decide between retaining a partially-deleted shell and removing a fully
+     * emptied entity whole.
+     */
+    private fun hasAnyContent(target: MutableEntityModel): Boolean =
+        target.fields.values.any { field ->
+            if (isKeyField(field)) false
+            else when (field) {
+                is SingleFieldModel -> {
+                    val value = field.value
+                    value != null && value !is AssociationModel
+                }
+                is SetFieldModel -> !field.isNull && field.values.any { it !is AssociationModel }
+                else -> false
+            }
+        }
+
+    /**
+     * Returns true if [request] explicitly lists composition children for
+     * deletion (a DELETE aux on a composition field or on a composition
+     * value or set member). Such a request intends a subtree deletion: the
+     * entity is removed whole when the listed deletions empty it, and the
+     * delete fails when composition content remains that the request did not
+     * list.
+     */
+    private fun hasDeleteChildren(request: EntityModel): Boolean =
+        request.fields.values.any { field ->
+            if (isKeyField(field)) return@any false
+            if (getSetAux(field) == SetAux.DELETE) return@any true
+            when (field) {
+                is SingleFieldModel -> {
+                    val value = field.value
+                    value is EntityModel && !isCompositionKey(value) && getSetAux(value) == SetAux.DELETE
+                }
+                is SetFieldModel -> !field.isNull &&
+                    field.values.any {
+                        (it as? EntityModel)?.let { member -> getSetAux(member) == SetAux.DELETE } ?: false
+                    }
+                else -> false
+            }
+        }
 
     /**
      * Returns true if [entity] has no non-key fields (it is empty or carries
