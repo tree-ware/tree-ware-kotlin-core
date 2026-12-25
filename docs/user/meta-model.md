@@ -1,12 +1,6 @@
 ---
 title: "Meta-Models"
-layout: "titled"
-nav_order: "a"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 The tree-ware meta-model defines the schema for the tree-ware model.

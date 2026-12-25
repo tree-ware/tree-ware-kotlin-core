@@ -1,12 +1,6 @@
 ---
 title: "Set Models"
-layout: "titled"
-nav_order: "b"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 The `set()` operator is for setting a model in a DB. The input is a model, the model is written to the DB as a side

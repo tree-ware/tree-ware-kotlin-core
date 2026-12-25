@@ -1,12 +1,6 @@
 ---
 title: "Get Models"
-layout: "titled"
-nav_order: "c"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 The `get()` operator is for reading data from a DB. The inputs are a wildcard request model, and a DB mapping model. The

@@ -1,12 +1,6 @@
 ---
 title: "Operator Delegates"
-layout: "titled"
-nav_order: "c"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 Tree-ware has default handling for entities defined in a meta-model. But sometimes there is a need to handle a

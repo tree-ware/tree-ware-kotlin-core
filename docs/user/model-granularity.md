@@ -1,12 +1,6 @@
 ---
 title: "Model Granularity"
-layout: "titled"
-nav_order: "d"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 Tree-ware allows fine-grained (set/get) access to individual fields in a model. Other services (in a tree-ware based

@@ -1,12 +1,6 @@
 ---
 title: "Modeling Tips"
-layout: "titled"
-nav_order: "g"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 There are multiple ways to model system data. This page discusses which option to choose when multiple options are

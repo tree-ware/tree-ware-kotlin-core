@@ -1,12 +1,6 @@
 ---
 title: "Patch Operator"
-layout: "titled"
-nav_order: "e"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 The `patch()` operator applies a `Difference` onto a model in-place, turning

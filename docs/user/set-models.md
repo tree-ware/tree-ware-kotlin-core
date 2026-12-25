@@ -1,12 +1,6 @@
 ---
 title: "Set Models"
-layout: "titled"
-nav_order: "d"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 Tree-ware allows multiple entities to be set together in a single request by submitting a model tree. The response is a

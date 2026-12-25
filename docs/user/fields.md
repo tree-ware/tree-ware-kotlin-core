@@ -1,12 +1,6 @@
 ---
 title: "Fields"
-layout: "titled"
-nav_order: "b"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Types, Constraints, Aliases
 
 Every field in tree-ware needs to specify a type. The type indicates the set of legal values that a field can have. A
