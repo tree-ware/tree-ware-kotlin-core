@@ -1,12 +1,6 @@
 ---
-title: "Fields"
-layout: "titled"
-nav_order: "d"
-parent: "Contributor Docs"
+title: "Difference Operator"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 The `difference()` operator takes two trees as inputs , 

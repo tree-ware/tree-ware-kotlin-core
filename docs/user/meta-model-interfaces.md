@@ -1,12 +1,6 @@
 ---
 title: "Meta-Model Interfaces"
-layout: "titled"
-nav_order: "d"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 Meta-model interfaces are like interfaces in programming languages: they define what an implementation should provide.

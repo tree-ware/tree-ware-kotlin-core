@@ -1,12 +1,6 @@
 ---
 title: "Role Based Access Control"
-layout: "titled"
-nav_order: "f"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 In tree-ware, all functionality is achieved using operators that operate on one or more model trees. The same applies to

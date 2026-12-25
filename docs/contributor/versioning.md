@@ -1,12 +1,6 @@
 ---
 title: "Versioning"
-layout: "titled"
-nav_order: "d"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 When a meta-model is changed after a release, it needs to be assigned a new version. Tree-ware can validate whether the
@@ -74,4 +68,4 @@ Currently there is no requirement for models to be explicitly versioned; models 
 always associated with a meta-model and a meta-model is explicitly versioned.
 
 While the core library does not require explicit model versions, the tree-ware server library requires [a model version
-in the API URLs](http://www.tree-ware.org/tree-ware-kotlin-server/user/api.html#versioning).
+in the API URLs](http://www.tree-ware.org/tree-ware-kotlin-server/user/api/#versioning).

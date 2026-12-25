@@ -1,0 +1,45 @@
+site_name: Tree-Ware Kotlin Core
+site_url: https://www.tree-ware.org/tree-ware-kotlin-core/
+nav:
+  - Home: index.md
+  - User Docs:
+    - Overview: user/index.md
+    - Meta-Models: user/meta-model.md
+    - Fields: user/fields.md
+    - Meta-Model Aux Data: user/meta-model-aux-data.md
+    - Meta-Model Interfaces: user/meta-model-interfaces.md
+    - Model Granularity: user/model-granularity.md
+    - Set Models: user/set-models.md
+    - Get Models: user/get-models.md
+    - Role Based Access Control: user/role-based-access-control.md
+    - Modeling Tips: user/modeling-tips.md
+  - Contributor Docs:
+    - Overview: contributor/index.md
+    - Fields: contributor/fields.md
+    - Set Models: contributor/set-models.md
+    - Get Models: contributor/get-models.md
+    - Operator Delegates: contributor/operator-delegates.md
+    - Difference Operator: contributor/difference-operator.md
+    - Feature Flags: contributor/feature-flags.md
+    - Versioning: contributor/versioning.md
+    - Patch Operator: contributor/patch-operator.md
+    - Role Based Access Control: contributor/role-based-access-control.md
+plugins:
+  - search
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: light green
+    accent: green
+  features:
+    - navigation.expand
+    - navigation.footer
+    - navigation.indexes
+    - navigation.path
+    - navigation.sections
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - toc.follow
+    - toc.integrate

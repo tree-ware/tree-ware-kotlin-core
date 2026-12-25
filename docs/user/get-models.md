@@ -1,12 +1,6 @@
 ---
 title: "Get Models"
-layout: "titled"
-nav_order: "e"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Queries
 
 * Get specific entities by specifying key values in the request model.

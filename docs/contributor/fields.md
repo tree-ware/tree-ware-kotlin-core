@@ -1,12 +1,6 @@
 ---
 title: "Fields"
-layout: "titled"
-nav_order: "b"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 # Numbers
 
 Every entity-field and enumeration-value must have a name and a number. The name is used in text formats (like JSON) and

@@ -1,12 +1,6 @@
 ---
 title: "Feature Flags"
-layout: "titled"
-nav_order: "d"
-parent: "Contributor Docs"
 ---
-
-{% include toc.md %}
-
 **NOTE: not yet implemented**
 
 ## Specification

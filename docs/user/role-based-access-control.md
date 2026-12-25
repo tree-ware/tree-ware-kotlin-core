@@ -1,12 +1,6 @@
 ---
 title: "Role Based Access Control"
-layout: "titled"
-nav_order: "f"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 RBAC allows ***users*** to perform ***operations*** on ***resources*** based on ***permissions*** that are
@@ -55,7 +49,7 @@ resources), and tree-ware has a corresponding permission for each of them:
 
 # Roles
 
-As mentioned in the [Introduction](#Introduction), a role is a group of permissions for resources. Each entry in the
+As mentioned in the [Introduction](#introduction), a role is a group of permissions for resources. Each entry in the
 group is a specific permission for a specific resource. Since resources are model nodes in tree-ware, a role is a group
 of model nodes. And a group of model nodes is a sparse model tree. So a role in tree-ware is a sparse model tree!
 

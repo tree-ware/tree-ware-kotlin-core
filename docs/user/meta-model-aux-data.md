@@ -1,12 +1,6 @@
 ---
 title: "Meta-Model Aux Data"
-layout: "titled"
-nav_order: "c"
-parent: "User Docs"
 ---
-
-{% include toc.md %}
-
 # Introduction
 
 This page describes all the meta-model aux data supported by the core library.
