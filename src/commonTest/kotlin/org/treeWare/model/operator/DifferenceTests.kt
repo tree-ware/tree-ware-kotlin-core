@@ -1136,7 +1136,7 @@ class DifferenceTests {
     // region toSetRequest and annotateDeleteModel
 
     @Test
-    fun `toSetRequest must strip wholesale-deleted members to keys-only`() {
+    fun `toSetRequest must keep childless wholesale-deleted members keys-only`() {
         val oldModel = addressBookRootEntityFactory(null)
         decodeJsonStringIntoEntity(
             """{
@@ -1176,9 +1176,64 @@ class DifferenceTests {
         assertEquals(1, persons.values.size)
         val member = persons.values.first() as EntityModel
         assertEquals(SetAux.DELETE, getSetAux(member))
-        // Keys-only: valued singles would violate the DELETE content contract
-        // and children are redundant for whole removal by key matching.
+        // Childless members need no expansion: keys-only names the member
+        // itself for whole removal (same-row singles never block).
         assertEquals(setOf("id"), member.fields.keys)
+        assertTrue(validateSet(request).isEmpty())
+        // The keys-only request round-trips through set(): the member is
+        // removed whole and Lois is retained.
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
+    }
+
+    @Test
+    fun `toSetRequest must expand wholesale-deleted subtrees into explicit deletes`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book"
+            |}""".trimMargin(),
+            entity = newModel
+        )
+
+        val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+        val groups = getCollectionField(request, "groups") as SetFieldModel
+        assertEquals(1, groups.values.size)
+        val member = groups.values.first() as EntityModel
+        assertEquals(SetAux.DELETE, getSetAux(member))
+        // Explicit: the sub-group is listed for deletion, so set() can empty
+        // the subtree and remove the group whole.
+        val subGroups = member.getField("sub_groups") as SetFieldModel
+        assertEquals(1, subGroups.values.size)
+        val subGroup = subGroups.values.first() as EntityModel
+        assertEquals(SetAux.DELETE, getSetAux(subGroup))
+        assertEquals(setOf("name"), subGroup.fields.keys)
+        assertTrue(validateSet(request).isEmpty())
+        // The explicit request round-trips through set(): the whole subtree
+        // is removed.
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
     }
 
     @Test
@@ -1234,7 +1289,8 @@ class DifferenceTests {
 
     @Test
     fun `toSetRequest output passes validateSet`() {
-        // Wholesale deletes are stripped to keys-only DELETEs.
+        // Wholesale deletes are expanded into explicit subtree DELETEs
+        // (childless members stay keys-only).
         verifyToSetRequestValidates(
             old = """
             |{

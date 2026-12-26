@@ -21,9 +21,13 @@ for a different set operation, errors are returned for those entities.
 
 When an entity is marked for update, entities in its subtree can be marked for any other set operation.
 
-A `delete`-annotated entity with only keys (or no fields at all) deletes the whole entity, including its entire
-subtree. Any other `delete` entity removes only what it marks: `null`-valued fields are detached and
-`delete`-marked composition children are removed, while everything else is left intact. If entities in the subtree
+A `delete`-annotated entity with only keys (or no fields at all) names the entity itself for whole removal, but
+a subtree is only deleted when the request explicitly empties it: every composition descendant must be listed for
+deletion (or the stored entity must already be empty of composition content). A sparse keys-only delete of a
+non-empty subtree fails instead of cascading. Any other `delete` entity first removes what it marks: `null`-valued
+fields are detached and `delete`-marked composition children are removed. It then removes the entity whole when
+nothing remains, retains the shell when only unmentioned singles remain, and fails when composition content remains
+that the request did not list. If entities in the subtree
 are marked for a different set operation, errors are returned for those entities.
 
 # Operators without aux data
@@ -57,18 +61,25 @@ An entity under an active `delete` may contain only the following:
 * composition children that are themselves marked `delete`.
 
 Any other valued non-key single field under `delete` is rejected. A `delete`
-entity with only keys (or no fields at all) deletes the whole entity. Any
-other `delete` entity removes only its `null`-marked fields and its
-`delete`-marked composition children, retaining the shell — the same result
-as `delete()` on the same fields. The `delete` entity must still be
+entity with only keys (or no fields at all) names the entity itself for
+whole removal, but fails when stored composition content remains that the
+request does not list. Any other `delete` entity detaches its `null`-marked
+fields and removes its `delete`-marked composition children, then removes
+the entity whole when nothing remains, retains the shell when only
+unmentioned singles remain, and fails when listed deletions leave
+composition content the request did not cover. A `delete` with only
+`null` markers (no `delete`-marked composition children) always retains the
+shell. The `delete` entity must still be
 repeated on every entity in a deleted subtree. Members of sets with
 `sub_tree` granularity are the exception: a delete request must specify only
 the root of such a member (keys only); sub-paths are rejected.
 
 Note: this contract is enforced by `validateSet` and the in-memory delegate
 in this repository. `SetDelegate` implementations in other repositories
-(MySQL, server) have not yet been updated to the field-level semantics and
-may still treat every `delete` as whole removal until their follow-up lands.
+(MySQL, server) enforce the same explicit-emptiness rule: the MySQL
+delegate relies on foreign keys to reject parent-row deletes with leftover
+child rows, and treats an empty root `delete` as a whole-tree wipe just
+like the in-memory delegate.
 
 # Roadmap
 

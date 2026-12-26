@@ -32,13 +32,17 @@ entity as a table row in the DB. The delegate returns any errors that it runs in
 only keys, `null`-valued single or set fields (field-deletion markers), and `delete`-marked composition children.
 Valued non-key singles are rejected; composition-key contents are exempt as identity.
 
-`InMemorySetDelegate` mirrors `delete()`: a keys-only (or empty) `delete` request removes the whole entity, and any
-other `delete` request detaches only its `null`-marked fields — single or set — (non-null composition children are
-handled by their own `setEntity` calls), retaining the shell — nothing is ever pruned. An empty root `delete` request
-wipes the tree; any other root `delete` only detaches its `null` markers. `set()` with a `delete`-annotated request
-therefore achieves the same result as `delete()` on the same fields (property-tested). `permitSet()` preserves `null`
-markers through RBAC filtering. `SetDelegate` implementations in other repositories still need the no-prune
-field-level follow-up.
+`InMemorySetDelegate` buffers `delete` requests and applies them bottoms-up in `end()`: a keys-only (or empty)
+`delete` request names the entity itself for whole removal but fails when stored composition content remains that
+the request does not list (mirroring the MySQL foreign-key rejection); any other `delete` request detaches its
+`null`-marked fields — single or set — (non-null composition children are handled by their own buffered deletes),
+then removes the entity whole when nothing remains, retains the shell when only unmentioned singles remain, and
+fails when composition content remains that the request did not list. A `null`-marker-only request always retains
+the shell. An empty root `delete` request wipes the tree; any other root `delete` only detaches its `null` markers
+(the root itself is never removed). `Difference#toSetRequest()` expands wholesale deletes into this explicit shape,
+so the set-vs-delete round-trip holds (property-tested). `permitSet()` preserves `null`
+markers through RBAC filtering. `SetDelegate` implementations in other repositories (MySQL) enforce the same
+explicit-emptiness rule via foreign keys instead of buffering.
 
 # delete() operator
 
