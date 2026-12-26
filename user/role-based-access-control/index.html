@@ -1,0 +1,1297 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://www.tree-ware.org/tree-ware-kotlin-core/user/role-based-access-control/">
+      
+      
+        <link rel="prev" href="../get-models/">
+      
+      
+        <link rel="next" href="../modeling-tips/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Role Based Access Control - Tree-Ware Kotlin Core</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="light-green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#introduction" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Tree-Ware Kotlin Core" class="md-header__button md-logo" aria-label="Tree-Ware Kotlin Core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Tree-Ware Kotlin Core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Role Based Access Control
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Tree-Ware Kotlin Core" class="md-nav__button md-logo" aria-label="Tree-Ware Kotlin Core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Tree-Ware Kotlin Core
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Docs
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Docs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model-aux-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Model Aux Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model-interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Model Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-granularity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Granularity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../set-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../get-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Role Based Access Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modeling-tips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modeling Tips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../contributor/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributor Docs
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributor Docs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/set-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/get-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/operator-delegates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operator Delegates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/difference-operator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Difference Operator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/feature-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/patch-operator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patch Operator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/role-based-access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Role Based Access Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="../.." class="md-path__link">
+        
+  <span class="md-ellipsis">
+    Home
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      <li class="md-path__item">
+        <a href="../" class="md-path__link">
+          
+  <span class="md-ellipsis">
+    User Docs
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="introduction">Introduction</h1>
+<p>RBAC allows <strong><em>users</em></strong> to perform <strong><em>operations</em></strong> on <strong><em>resources</em></strong> based on <strong><em>permissions</em></strong> that are
+<strong><em>granted</em></strong>.</p>
+<p>All RBAC systems have ways of granting resource permissions to users. Typically, permissions are not granted to users
+directly. Instead, permissions for specific resources are grouped into a <strong><em>role</em></strong>. And one or more roles are
+<strong><em>assigned</em></strong> to a user. Some systems support grouping users into <strong><em>user-groups</em></strong> and assigning roles to user-groups.</p>
+<h1 id="resources">Resources</h1>
+<p>Resources in tree-ware are the nodes in the model tree.</p>
+<p>Resources can be fine-grained (leaf-nodes representing individual fields) or coarse grained (branch nodes representing
+an entity of fields or a sub-tree of nested entities and fields).</p>
+<h1 id="permissions">Permissions</h1>
+<p>Permissions permit operations on resources. There are only certain operations possible on nodes in the model tree (the
+resources), and tree-ware has a corresponding permission for each of them:</p>
+<ul>
+<li><code>create</code>: permit the user to create a model node.</li>
+<li><code>read</code>: permit the user to read a model node.</li>
+<li><code>update</code>: permit the user to update a model node.</li>
+<li><code>delete</code>: permit the user to delete a model node.</li>
+<li><code>crud</code>: the above 4 permissions combined.</li>
+<li><code>grant</code> (not yet supported): permit the user to grant access to a model node to other users. Specifically, this
+  permits a user to:<ul>
+<li>create a role with that model node.</li>
+<li>add that model node to a role.</li>
+<li>assign such a role to another user.</li>
+</ul>
+</li>
+<li><code>revoke</code> (not yet supported): permit the user to revoke access to a model node from other users. Specifically, this
+  permits a user to:<ul>
+<li>remove a role with that model node.</li>
+<li>remove that model node from a role.</li>
+<li>remove such a role from another user.</li>
+</ul>
+</li>
+<li><code>associate</code> (partially supported): permit the user to create an association to a model node.<ul>
+<li>Associating to a target node can result in changing the system behavior. For example, changing an organization
+  parent can cause metrics to be reported to the new parent. So associations are prevented if the user does not have
+  permission to associate to the target node.</li>
+<li><strong>WARNING</strong>: in the current implementation, associations can be made if the user has <code>read</code> permission on the
+  target node.</li>
+</ul>
+</li>
+<li><code>all</code>: all of the above permissions combined.<ul>
+<li>NOTE: if a user has this permission, then that user will automatically get new permissions that are created in the
+  future. So this permission should be used primarily for administrators.</li>
+</ul>
+</li>
+</ul>
+<h1 id="roles">Roles</h1>
+<p>As mentioned in the <a href="#introduction">Introduction</a>, a role is a group of permissions for resources. Each entry in the
+group is a specific permission for a specific resource. Since resources are model nodes in tree-ware, a role is a group
+of model nodes. And a group of model nodes is a sparse model tree. So a role in tree-ware is a sparse model tree!</p>
+<p>A role must also associate a permission with each resource (model node). In tree-ware, aux data is used for attaching
+information to model nodes in the tree. So permissions are specified in aux data. So a role in tree-ware is a model tree
+with aux data.</p>
+<p>This leads to a natural interpretation of RBAC in tree-ware: when a role is assigned to a user, the user can access
+nodes in the model based on the permissions attached to those nodes in the role.</p>
+<p>When multiple roles are assigned to a user, the union of the individual role model trees is computed, and that unified
+model tree determines user access to the model.</p>
+<h1 id="permission-inheritancescopes">Permission Inheritance/Scopes</h1>
+<p>Permissions granted to a user for a particular node in the model tree can be inherited by all the nodes in the sub-tree.</p>
+<p>This allows a tree-ware model to be organized by "ownership" as described in <a href="../modeling-tips/">Modeling Tips</a>. For
+example, everything a customer can access is organized in the sub-tree of a customer node in the model. So the admin
+role for a customer needs to only specify the customer node in the model tree; it does not have to specify the rest of
+the sub-tree below the customer node.</p>
+<p>To control whether permissions are inherited or not, each assignment of a permission to a node in the role model can
+specify one of the following permission-scopes:</p>
+<ul>
+<li><code>sub_tree</code>: the permission is for the assigned node and is inherited by its sub-tree.</li>
+<li><code>node</code>: the permission is for the assigned node but is not inherited by its sub-tree. Overrides inherited permissions.</li>
+<li><code>none</code>: the permission is removed for the assigned node and its sub-tree. Overrides inherited permissions.</li>
+</ul>
+<h1 id="examples">Examples</h1>
+<h2 id="global-admin-role">Global-Admin Role</h2>
+<p>A global-admin role for an entire address-book model assigns <code>all</code> permissions to the root node with <code>sub_tree</code> scope:</p>
+<pre><code class="language-json">{
+  &quot;address_book__permissions_&quot;: {
+    &quot;all&quot;: &quot;sub_tree&quot;
+  },
+  &quot;address_book&quot;: {}
+}
+</code></pre>
+<h2 id="global-observer-role">Global-Observer Role</h2>
+<p>A global-observer role for an entire address-book model assigns <code>read</code> permissions to the root node with <code>sub_tree</code>
+scope:</p>
+<pre><code class="language-json">{
+  &quot;address_book__permissions_&quot;: {
+    &quot;read&quot;: &quot;sub_tree&quot;
+  },
+  &quot;address_book&quot;: {}
+}
+</code></pre>
+<h2 id="specific-admin-role">Specific-Admin Role</h2>
+<p>An admin role for a specific person in the address-book assigns <code>all</code> permissions to the specific person in the model
+with <code>sub_tree</code> scope:</p>
+<pre><code class="language-json">{
+  &quot;address_book&quot;: {
+    &quot;persons&quot;: [
+      {
+        &quot;permissions_&quot;: {
+          &quot;all&quot;: &quot;sub_tree&quot;
+        },
+        &quot;id&quot;: &quot;cc477201-48ec-4367-83a4-7fdbd92f8a6f&quot;
+      }
+    ]
+  }
+}
+</code></pre>
+<h2 id="list-only-role">List-Only Role</h2>
+<p>A role that allows the listing of the IDs and names of people in the address-book assigns <code>read</code> permissions to the
+person list with <code>node</code> scope, and lists only the ID and name fields in the person entity:</p>
+<pre><code class="language-json">{
+  &quot;address_book&quot;: {
+    &quot;persons__permissions_&quot;: {
+      &quot;read&quot;: &quot;node&quot;
+    },
+    &quot;persons&quot;: [
+      {
+        &quot;id&quot;: null,
+        &quot;first_name&quot;: null,
+        &quot;last_name&quot;: null
+      }
+    ]
+  }
+}
+</code></pre>
+<h1 id="meta-model">Meta-model</h1>
+<p>Not yet supported.</p>
+<p>Users, roles, and role assignment are defined in the same meta-model as the rest of the product-specific system. The
+user and role entities need to implement the following <a href="../meta-model-interfaces/">meta-model interfaces</a>:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;user&quot;,
+  &quot;info&quot;: &quot;Meta-model interface for user entity&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;name&quot;: &quot;roles&quot;,
+      &quot;type&quot;: &quot;association&quot;,
+      &quot;target&quot;: {
+        &quot;name&quot;: &quot;role&quot;,
+        &quot;package&quot;: &quot;org.tree_ware.rbac&quot;
+      },
+      &quot;multiplicity&quot;: &quot;list&quot;
+    }
+  ]
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;role&quot;,
+  &quot;info&quot;: &quot;Meta-model interface for role entity&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;name&quot;: &quot;definition&quot;,
+      &quot;type&quot;: &quot;root&quot;
+    }
+  ]
+}
+</code></pre>
+<h1 id="api">API</h1>
+<p>Not yet supported.</p>
+<p>Since users and roles are part of the meta-model, they can be accessed via the tree-ware API just like any other data
+defined in the meta-model.</p>
+<p>The role <code>definition</code> field is a composition of the root of the model, and is therefore an entire model tree by itself.
+As explained in the next section, this entire tree could be stored as a single blob or JSON value by some storage
+systems. So incremental updates to the role <code>definition</code> are not supported; a <code>definition</code> tree in an update-request
+will replace the previous definition in the storage system.</p>
+<h1 id="storage">Storage</h1>
+<p>Not yet supported.</p>
+<p>RBAC data is needed in every API call in order to control access to the data being accessed in the API call. So fetching
+of RBAC data needs to be very fast.</p>
+<p>When targeting a relational DB where each entity is stored in a separate table, it could take too long to fetch a role
+if its <code>definition</code> is deeply nested. In such cases, the role <code>definition</code> should be stored as a blob or JSON value in a
+single column by annotating the role <code>definition</code> field appropriately in its meta-model aux. This aux data is not part
+of the <code>role</code> meta-model <em>interface</em> because it is specific to the storage being targeted; some storage systems may be
+able to fetch data quickly even if all RBAC data is not stored as a blob or a JSON value, and therefore not even need
+such an annotation.</p>
+<h1 id="roadmap">Roadmap</h1>
+<ul>
+<li>Template/parametric roles.<ul>
+<li>For example, when there are nested sites, there might be a custom role that allows access only to certain entities
+  under a site, and customers may want to apply this custom role at different sites/levels for different people
+  without having to specify a separate role for each site where it needs to be applied (since each role must define
+  a model tree from the root).</li>
+<li>Parameters can be specified as <code>$1</code>, <code>$2</code>, etc.</li>
+<li>The parameter for the site-specific custom role example above would be the path to the site. This would require an
+  alternate representation of the model tree: entity name, parent path (the parameter), and a sub-tree of the named
+  entity.<ul>
+<li>This representation would also be useful for listing entities based on a certain ancestor (the ancestor would
+  be specified like the path parameter).</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>A workflow for creating an association when source and target are owned by different people.<ul>
+<li>When the owner of the association sets the target, the system notifies all owners of the target (if the target is
+  now owned by the user setting the target). When a target owner approves the request, the system sets the target as
+  the value of the association and notifies the requester.</li>
+</ul>
+</li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../get-models/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Get Models">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Get Models
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../modeling-tips/" class="md-footer__link md-footer__link--next" aria-label="Next: Modeling Tips">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Modeling Tips
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.sections", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow", "toc.integrate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

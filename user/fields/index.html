@@ -1,0 +1,1551 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://www.tree-ware.org/tree-ware-kotlin-core/user/fields/">
+      
+      
+        <link rel="prev" href="../meta-model/">
+      
+      
+        <link rel="next" href="../meta-model-aux-data/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Fields - Tree-Ware Kotlin Core</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="light-green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#types-constraints-aliases" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Tree-Ware Kotlin Core" class="md-header__button md-logo" aria-label="Tree-Ware Kotlin Core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Tree-Ware Kotlin Core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fields
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Tree-Ware Kotlin Core" class="md-nav__button md-logo" aria-label="Tree-Ware Kotlin Core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Tree-Ware Kotlin Core
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Docs
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Docs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model-aux-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Model Aux Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta-model-interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Meta-Model Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-granularity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Granularity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../set-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../get-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../role-based-access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Role Based Access Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modeling-tips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modeling Tips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../contributor/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributor Docs
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributor Docs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/set-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/get-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/operator-delegates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operator Delegates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/difference-operator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Difference Operator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/feature-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/patch-operator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patch Operator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributor/role-based-access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Role Based Access Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="../.." class="md-path__link">
+        
+  <span class="md-ellipsis">
+    Home
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      <li class="md-path__item">
+        <a href="../" class="md-path__link">
+          
+  <span class="md-ellipsis">
+    User Docs
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="types-constraints-aliases">Types, Constraints, Aliases</h1>
+<p>Every field in tree-ware needs to specify a type. The type indicates the set of legal values that a field can have. A
+field can also specify constraints that further restricts the set of legal values.</p>
+<p>This raises the question: why aren't constraints included in the type? Consider fields with string type. We may want one
+field to have string values that are no more than 10 characters. We may want another field to have string values that
+are no more than 30 characters. And we may want yet another field to contain strings with only lower case characters and
+no more than 40 characters. The variation in possible constraints is too large to create specific string types. Hence,
+the need to separate constraints from types.</p>
+<p>This raises a question of convenience: what if we need to use the same constraints for a large number of fields? For
+example, we may have many name fields in different entities and all the names need the same constraints. For this,
+tree-ware supports aliases. An alias names a particular combination of a type and constraints. Fields can use aliases as
+their type.</p>
+<p>The example above of constrained-strings is a case where there are too many combinations. But there are other cases
+where there will not be too many combinations. For example, the number type. In many programming languages, whether the
+number has a decimal value or not is part of the type (<code>int</code> vs. <code>float</code>), the number of bits used to represent the
+number is part of the type name (<code>int8</code> vs. <code>int32</code>, <code>float</code> vs. <code>double</code>), whether the values are signed or not is part
+of the type (<code>unit</code> vs <code>int</code>).
+<a href="https://developers.google.com/protocol-buffers/docs/proto?csw=1#scalar">Protocol Buffers</a>
+go even further with two signed types (<code>int32</code> vs. <code>sint32</code>) with <code>sint32</code> optimized for storing negative numbers. At
+the opposite end of the spectrum, there are programming languages and encoding formats (JSON) that have only a single
+number type for all types of numbers.</p>
+<p>So tree-ware has a choice to make for numbers: (1) use separate types with constraints included, or (2) use a single
+number type with constraints defined separately. With option 2, pre-defined aliases will be needed for user convenience.
+Since <a href="https://github.com/tree-ware/tree-ware-kotlin-core/issues/85">aliases are not yet supported</a>, and since aliases
+are more verbose than pre-defined types, tree-ware chooses option 1, but with constraints for more esoteric types like
+<code>sint32</code> in proto buffers.</p>
+<h1 id="names-and-numbers">Names and Numbers</h1>
+<p>Every field must have a name and a number. They must be unique within an entity (but can be repeated across entities).
+The name is used in text formats (like JSON) and the number is used in binary formats (like Google protobufs or custom
+tree-ware binary formats). Tree-ware field numbers follow Google protobuf
+<a href="https://developers.google.com/protocol-buffers/docs/proto3#assigning_field_numbers">field number constraints</a>:</p>
+<ul>
+<li>Field numbers must be within one of the following open intervals: (0, 19000), (19999, 2^29)</li>
+</ul>
+<h1 id="multiplicity">Multiplicity</h1>
+<p>The <code>multiplicity</code> of a field determines how many values the field can contain and how they are contained.</p>
+<ul>
+<li><code>required</code>: a required single value (always 1 value). This is the default value if multiplicity is not specified.</li>
+<li><code>optional</code>: an optional single value (0 or 1 value)</li>
+<li><code>list</code>: 0 or more values contained in a list<ul>
+<li>Lists are not supported for compositions (entities)</li>
+</ul>
+</li>
+<li><code>set</code>: 0 or more values contained in a set<ul>
+<li>Sets are currently supported only for compositions (entities) and are
+  <a href="https://github.com/tree-ware/tree-ware-kotlin-core/issues/47">not yet supported for other types</a></li>
+</ul>
+</li>
+</ul>
+<h1 id="key-fields">Key Fields</h1>
+<p>Fields can be marked as key fields in the meta-model. Key fields help identify entities in a set and differentiate one
+entity in the set from another. The following property in the JSON definition of a field in the meta-model determines
+whether the field is a key field or not. It defaults to <code>false</code> if omitted.</p>
+<pre><code class="language-json">{
+  &quot;is_key&quot;: true
+}
+</code></pre>
+<h1 id="built-in-types">Built-In Types</h1>
+<p>Built-in types are simple types like booleans and numbers as well as compound types like strings and blobs. These types
+are built-in and not defined by users in the meta-model. On the other hand, types like aliases, enumerations,
+compositions, and associations are defined by users in the meta-model.</p>
+<p>The following is an example meta-model definition for a field with a built-in type (UUID):</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;id&quot;,
+  &quot;type&quot;: &quot;uuid&quot;
+}
+</code></pre>
+<h2 id="language-mappings">Language Mappings</h2>
+<table>
+<thead>
+<tr>
+<th>tree-ware</th>
+<th>JSON</th>
+<th>Kotlin</th>
+<th>Description</th>
+<th>Constraints</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>boolean</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>Boolean</code></td>
+<td>Boolean values</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uint8</code></td>
+<td><code>number</code></td>
+<td><code>UByte</code></td>
+<td>Unsigned 8-bit integers</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uint16</code></td>
+<td><code>number</code></td>
+<td><code>UShort</code></td>
+<td>Unsigned 16-bit integers</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uint32</code></td>
+<td><code>number</code></td>
+<td><code>UInt</code></td>
+<td>Unsigned 32-bit integers</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uint64</code></td>
+<td><code>string</code></td>
+<td><code>ULong</code></td>
+<td>Unsigned 64-bit integers</td>
+<td></td>
+</tr>
+<tr>
+<td><code>int8</code></td>
+<td><code>number</code></td>
+<td><code>Byte</code></td>
+<td>Signed 8-bit integers</td>
+<td><a href="#signed-integers">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>int16</code></td>
+<td><code>number</code></td>
+<td><code>Short</code></td>
+<td>Signed 16-bit integers</td>
+<td><a href="#signed-integers">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>int32</code></td>
+<td><code>number</code></td>
+<td><code>Int</code></td>
+<td>Signed 32-bit integers</td>
+<td><a href="#signed-integers">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>int64</code></td>
+<td><code>string</code></td>
+<td><code>Long</code></td>
+<td>Signed 64-bit integers</td>
+<td><a href="#signed-integers">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>float</code></td>
+<td><code>number</code></td>
+<td><code>Float</code></td>
+<td>32-bit decimals</td>
+<td></td>
+</tr>
+<tr>
+<td><code>double</code></td>
+<td><code>number</code></td>
+<td><code>Double</code></td>
+<td>64-bit decimals</td>
+<td></td>
+</tr>
+<tr>
+<td><code>big_integer</code></td>
+<td><code>string</code></td>
+<td><code>BigInteger</code></td>
+<td>Arbitrary precision integers</td>
+<td></td>
+</tr>
+<tr>
+<td><code>big_decimal</code></td>
+<td><code>string</code></td>
+<td><code>BigDecimal</code></td>
+<td>Arbitrary precision decimals</td>
+<td></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td><code>string</code></td>
+<td><code>ULong</code></td>
+<td>Milliseconds since the Epoch</td>
+<td></td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td><code>string</code></td>
+<td><code>String</code></td>
+<td>String values</td>
+<td><a href="#strings">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>uuid</code></td>
+<td><code>string</code></td>
+<td><code>String</code></td>
+<td>UUID values</td>
+<td></td>
+</tr>
+<tr>
+<td><code>blob</code></td>
+<td>base-64 encoded <code>string</code></td>
+<td><code>ByteArray</code></td>
+<td>Binary data</td>
+<td></td>
+</tr>
+<tr>
+<td><code>password1way</code></td>
+<td><a href="#1-way-passwords"><code>json</code></a></td>
+<td><code>Password1wayModel</code></td>
+<td>Hashed passwords</td>
+<td><a href="#passwords">&#128279;</a></td>
+</tr>
+<tr>
+<td><code>password2way</code></td>
+<td><a href="#2-way-passwords"><code>json</code></a></td>
+<td><code>Password2wayModel</code></td>
+<td>Encrypted passwords</td>
+<td><a href="#passwords">&#128279;</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="constraints">Constraints</h2>
+<p>Only certain types of primitive fields support constraints. They are covered in the subsections below.</p>
+<h3 id="signed-integers">Signed Integers</h3>
+<p>Signed integer fields (<code>int8</code>, <code>int16</code>, <code>int32</code>
+, <code>int64</code>) <a href="https://github.com/tree-ware/tree-ware-kotlin-core/issues/93">do not yet</a> support the following constraints:</p>
+<table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Values</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mostly_negative</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+<td>Whether the values are mostly negative</td>
+</tr>
+</tbody>
+</table>
+<h3 id="strings">Strings</h3>
+<p>String fields support the following constraints:</p>
+<table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Values</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>min_size</code></td>
+<td>unsigned integer</td>
+<td>No constraint</td>
+<td>Minimum string length</td>
+</tr>
+<tr>
+<td><code>max_size</code></td>
+<td>unsigned integer</td>
+<td>No constraint</td>
+<td>Maximum string length</td>
+</tr>
+<tr>
+<td><code>regex</code></td>
+<td>string</td>
+<td>No constraint</td>
+<td>Regular expression that strings must match</td>
+</tr>
+</tbody>
+</table>
+<h3 id="passwords">Passwords</h3>
+<p><a href="https://github.com/tree-ware/tree-ware-kotlin-core/issues/86">Password constraints are not yet supported</a>.</p>
+<h2 id="json-value-representation">JSON Value Representation</h2>
+<p>Some primitive values have custom JSON representations. They are covered in the subsections below.</p>
+<p>NOTE: these are the JSON representations of the values, not the JSON representations of the field definitions in the
+meta-model.</p>
+<h3 id="1-way-passwords">1-Way Passwords</h3>
+<p>Unhashed 1-way password:</p>
+<pre><code class="language-json">{
+  &quot;unhashed&quot;: &quot;&lt;unhashed-value&gt;&quot;
+}
+</code></pre>
+<p>Hashed 1-way password:</p>
+<pre><code class="language-json">{
+  &quot;hashed&quot;: &quot;&lt;hashed-value&gt;&quot;,
+  &quot;hash_version&quot;: 1
+}
+</code></pre>
+<h3 id="2-way-passwords">2-Way Passwords</h3>
+<p>Unencrypted 2-way password:</p>
+<pre><code class="language-json">{
+  &quot;unencrypted&quot;: &quot;&lt;unencrypted-value&gt;&quot;
+}
+</code></pre>
+<p>Encrypted 2-way password:</p>
+<pre><code class="language-json">{
+  &quot;encrypted&quot;: &quot;&lt;encrypted-value&gt;&quot;,
+  &quot;cipher_version&quot;: 1
+}
+</code></pre>
+<h1 id="aliases">Aliases</h1>
+<p><a href="https://github.com/tree-ware/tree-ware-kotlin-core/issues/85">Aliases are not yet supported</a></p>
+<h1 id="enumerations">Enumerations</h1>
+<p>Enumerations can be defined in the meta-model and fields can use them as their type.</p>
+<p>The following is an example meta-model definition for an enumeration field:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;relationship&quot;,
+  &quot;type&quot;: &quot;enumeration&quot;,
+  &quot;enumeration&quot;: {
+    &quot;name&quot;: &quot;address_book_relationship&quot;,
+    &quot;package&quot;: &quot;address_book.main&quot;
+  }
+}
+</code></pre>
+<p>Each enumeration-value must have a name and a number. They must be unique within an enumeration (but can be repeated
+across enumerations). The name is used in text formats (like JSON) and the number is used in binary formats (like Google
+protobufs or custom tree-ware binary formats). Tree-ware enumeration-value numbers follow Google protobuf
+<a href="https://developers.google.com/protocol-buffers/docs/proto3#enum">enumeration-value number constraints</a>:</p>
+<ul>
+<li>First enumeration value number MUST be 0</li>
+<li>Other enumeration value numbers can be any valid 32-bit unsigned-integer value</li>
+</ul>
+<h1 id="compositions">Compositions</h1>
+<p>Compositions are nested entities. They are the reason why the model is a tree. Entities are defined in the meta-model
+and fields can use them as their type.</p>
+<p>The following is an example meta-model definition for a composition field:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;settings&quot;,
+  &quot;type&quot;: &quot;composition&quot;,
+  &quot;composition&quot;: {
+    &quot;entity&quot;: &quot;address_book_settings&quot;,
+    &quot;package&quot;: &quot;address_book.main&quot;
+  }
+}
+</code></pre>
+<h1 id="associations">Associations</h1>
+<p>Associations are like pointers to other nodes in the tree. Unlike pointers in programming languages, associations can be
+serialized and sent to another machine, and the other machine will be able to use it. They work because they are paths
+in the tree and not memory locations.</p>
+<p>Association fields need to define the target entity. In the model, associations can store any path that leads to an
+entity of the type defined in the meta-model.</p>
+<p>The following is an example meta-model definition for an association field:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;person&quot;,
+  &quot;type&quot;: &quot;association&quot;,
+  &quot;association&quot;: {
+    &quot;entity&quot;: &quot;address_book_person&quot;,
+    &quot;package&quot;: &quot;address_book.main&quot;
+  }
+}
+</code></pre>
+<p>The <code>"association"</code> array in the above example defines the path by listing the fields in the path from the root.</p>
+<h1 id="conditionally-existing-fields">Conditionally-Existing Fields</h1>
+<p>Certain fields make sense only when other fields have certain values. They should not exist if the other fields do not
+have the desired values.</p>
+<p>NOTE: If the other fields do have the desired values, then these fields <strong><em>can</em></strong> exist, but if their
+<a href="#multiplicity">multiplicity</a> is <code>optional</code>, then they do not <strong><em>need</em></strong> to exist; they need to exist only if their
+multiplicity is not <code>optional</code>.</p>
+<p>The conditions can be specified as a boolean expression in the meta-model definition of the field using the <code>exists_if</code>
+attribute. The boolean expression must currently be specified in Abstract Syntax Tree (AST) form; a simpler string
+syntax will be supported in the future.</p>
+<pre><code class="language-json">{
+  &quot;exists_if&quot;: {
+    &quot;operator&quot;: &quot;equals&quot;,
+    &quot;field&quot;: &quot;protocol&quot;,
+    &quot;value&quot;: &quot;ip&quot;
+  }
+}
+</code></pre>
+<p>The field specified in the <code>equals</code> clause must be:</p>
+<ul>
+<li>a <a href="#multiplicity">required or optional</a> field; it cannot be a collection (<code>list</code> or <code>set</code>) field</li>
+<li>a <a href="#built-in-types">built-in type</a> or <a href="#enumerations">enumeration</a> field</li>
+<li>in the same entity (current limitation, can be anywhere in the model in the future)</li>
+</ul>
+<p>The value specified in the <code>equality</code> clause must be:</p>
+<ul>
+<li>of the same type as the field specified in that clause</li>
+</ul>
+<p>The other boolean operators supported are <code>and</code>, <code>or</code>, <code>not</code>. The first two (<code>and</code>, <code>or</code>) must have two arguments <code>arg1</code>
+and <code>arg2</code>, while <code>not</code> must have only one argument <code>arg1</code>.</p>
+<pre><code class="language-json">{
+  &quot;exists_if&quot;: {
+    &quot;operator&quot;: &quot;and&quot;,
+    &quot;arg1&quot;: {
+      &quot;operator&quot;: &quot;equals&quot;,
+      &quot;field&quot;: &quot;protocol&quot;,
+      &quot;value&quot;: &quot;ip&quot;
+    },
+    &quot;arg2&quot;: {
+      &quot;operator&quot;: &quot;equals&quot;,
+      &quot;field&quot;: &quot;version&quot;,
+      &quot;value&quot;: &quot;6&quot;
+    }
+  }
+}
+</code></pre>
+<p>Conditionally-existing fields can be used to simulate <a href="https://en.wikipedia.org/wiki/Tagged_union">tagged-unions</a> and
+has the following advantages over tagged-unions:</p>
+<ul>
+<li>The tag can be read and used without the union being read.</li>
+<li>The tag can be anywhere in the model tree (but currently it must be in the same entity as the conditional field).</li>
+<li>More than one tag can be used in the boolean expression.</li>
+<li>The boolean expression can be elaborate with <code>not</code>, <code>and</code>, <code>or</code> operators.</li>
+<li>The tag can be used by more than one conditional field.</li>
+<li>Which values are expected for which tags are documented in the meta-model.</li>
+<li>These expectations can be validated at runtime.</li>
+</ul>
+<p>That being said, tagged-unions still have a place and will be supported eventually.</p>
+<h1 id="uniqueness">Uniqueness</h1>
+<p>The composite of all the key fields in an entity need to be unique and the uniqueness is enforced by the storage system
+used. In some cases, there can be non-key fields that are unique. This should be specified in the meta-model since it is
+useful information about the model, and can also be used by the storage system to ensure/enforce uniqueness for those
+fields.</p>
+<p>A single field can be unique by itself, or a composite of multiple fields can be unique as a combination. To permit
+both, uniqueness is specified at the entity level in the meta-model rather than at the field level. Multiple uniqueness
+definitions can be specified for a single entity. Each definition must include the following:</p>
+<ul>
+<li>a definition name that is unique within the entity</li>
+<li>a uniqueness type:<ul>
+<li><code>global</code> (default if not specified), or</li>
+<li><code>sub_tree</code> (<a href="https://github.com/tree-ware/tree-ware-kotlin-mysql/issues/52">not yet supported</a>)</li>
+</ul>
+</li>
+<li>The names of the fields</li>
+</ul>
+<p>The following is an example meta-model definition for uniqueness in an entity. Note that "unique" as a noun is archaic,
+but convenient since it allows a plural to be used for the list of uniqueness definitions.</p>
+<pre><code class="language-json">{
+  &quot;uniques&quot;: [
+    {
+      &quot;name&quot;: &quot;serial_number&quot;,
+      &quot;type&quot;: &quot;global&quot;,
+      &quot;fields&quot;: [
+        {
+          &quot;value&quot;: &quot;make&quot;
+        },
+        {
+          &quot;value&quot;: &quot;serial_number&quot;
+        }
+      ]
+    },
+    {
+      &quot;name&quot;: &quot;mac&quot;,
+      &quot;fields&quot;: [
+        {
+          &quot;value&quot;: &quot;mac_address&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../meta-model/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Meta-Models">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Meta-Models
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../meta-model-aux-data/" class="md-footer__link md-footer__link--next" aria-label="Next: Meta-Model Aux Data">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Meta-Model Aux Data
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.sections", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow", "toc.integrate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
