@@ -90,14 +90,30 @@ class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>
     override fun visitSingleField(leaderField1: SingleFieldModel): TraversalAction {
         modelPathStack.pushField(leaderField1)
         if (isCompositionField(leaderField1)) return validateCompositionField(leaderField1)
-        if (isValuedDeleteSingle(leaderField1)) {
-            errors.add(
-                ElementModelError(
-                    modelPathStack.peekModelPath(),
-                    "field must be null in a delete-request"
+        // Field-level aux is how fields are marked for deletion: push it so
+        // nesting rules apply and field-only deletes count as something to set.
+        val fieldAuxError = setAuxStack.push(getSetAux(leaderField1))
+        fieldAuxError?.also {
+            errors.add(ElementModelError(modelPathStack.peekModelPath(), it))
+        }
+        if (!isInCompositionKey(leaderField1)) {
+            if (isKeyField(leaderField1)) {
+                if (getSetAux(leaderField1) != null) {
+                    errors.add(
+                        ElementModelError(
+                            modelPathStack.peekModelPath(),
+                            "key field must not carry set_ aux"
+                        )
+                    )
+                }
+            } else if (isUnmarkedDeleteSingle(leaderField1)) {
+                errors.add(
+                    ElementModelError(
+                        modelPathStack.peekModelPath(),
+                        "field must be marked `delete` in a delete-request"
+                    )
                 )
-            )
-            return TraversalAction.CONTINUE
+            }
         }
         return when (getFieldType(leaderField1)) {
             FieldType.STRING -> validateSingleStringConstraints(leaderField1)
@@ -107,30 +123,57 @@ class SetRequestValidationVisitor : AbstractLeader1ModelVisitor<TraversalAction>
     }
 
     /**
-     * Returns true if [field] is a valued non-key single field under an active
-     * DELETE, which the DELETE content contract forbids: only keys,
-     * null-valued singles (field-deletion markers), and DELETE-marked
-     * composition children may appear under an active DELETE.
+     * Returns true if [field] is a non-key single field without its own
+     * DELETE aux under an active DELETE. Fields are deleted only via
+     * field-level DELETE aux, so an unmarked single — valued or null — is
+     * rejected: its intent is ambiguous (retain or detach?), and a bare null
+     * in particular catches requests written against the old null-marker
+     * rule.
      *
-     * Contents of composition keys are identity, never deletion markers, so
-     * they are exempt.
+     * Contents of composition keys are identity, so they are exempt. Sets
+     * need no marking: an unmarked set is governed by its members, each of
+     * which carries its own aux under an active DELETE.
      */
-    private fun isValuedDeleteSingle(field: SingleFieldModel): Boolean {
+    private fun isUnmarkedDeleteSingle(field: SingleFieldModel): Boolean {
         if (setAuxStack.peekActive() != SetAux.DELETE) return false
-        if (isKeyField(field)) return false
-        if (field.value == null) return false
-        val parent = field.parent as? EntityModel ?: return false
-        if (isCompositionKey(parent)) return false
+        if (getSetAux(field) != null) return false
         return true
     }
 
+    /**
+     * Returns true if [field] is a null set field without its own DELETE aux
+     * under an active DELETE. Like bare null singles, a null set without
+     * field-level DELETE aux is rejected.
+     *
+     * Contents of composition keys are identity, so they are exempt.
+     */
+    private fun isBareNullDeleteSet(field: SetFieldModel): Boolean {
+        if (setAuxStack.peekActive() != SetAux.DELETE) return false
+        if (getSetAux(field) != null) return false
+        if (!field.isNull) return false
+        return true
+    }
+
+    private fun isInCompositionKey(field: FieldModel): Boolean =
+        (field.parent as? EntityModel)?.let { isCompositionKey(it) } ?: false
+
     override fun leaveSingleField(leaderField1: SingleFieldModel) {
         modelPathStack.popField()
-        if (getFieldType(leaderField1) == FieldType.COMPOSITION) setAuxStack.pop()
+        setAuxStack.pop()
     }
 
     override fun visitSetField(leaderField1: SetFieldModel): TraversalAction {
         modelPathStack.pushField(leaderField1)
+        if (!isInCompositionKey(leaderField1) && !isKeyField(leaderField1) &&
+            isBareNullDeleteSet(leaderField1)
+        ) {
+            errors.add(
+                ElementModelError(
+                    modelPathStack.peekModelPath(),
+                    "field must be marked `delete` in a delete-request"
+                )
+            )
+        }
         return validateCompositionField(leaderField1)
     }
 

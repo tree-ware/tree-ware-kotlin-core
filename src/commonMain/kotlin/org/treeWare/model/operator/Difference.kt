@@ -1,5 +1,12 @@
 package org.treeWare.model.operator
 
+import org.treeWare.metaModel.FieldType
+import org.treeWare.metaModel.Multiplicity
+import org.treeWare.metaModel.getFieldsMeta
+import org.treeWare.metaModel.getFieldTypeMeta
+import org.treeWare.metaModel.getMetaName
+import org.treeWare.metaModel.getMultiplicityMeta
+import org.treeWare.metaModel.isKeyFieldMeta
 import org.treeWare.model.core.*
 import org.treeWare.model.operator.set.aux.SET_AUX_NAME
 import org.treeWare.model.operator.set.aux.SetAux
@@ -23,6 +30,13 @@ data class Difference(
     // themselves carry no set_ aux.
     internal val createdEntities = mutableSetOf<MutableEntityModel>()
     internal val deletedEntities = mutableSetOf<MutableEntityModel>()
+    // Full (unstripped) copies of wholesale-deleted entities, keyed by their
+    // stripped counterparts in deleteModel. Wholesale entities are stripped
+    // to keys-only at the source so delete() removes them whole, but
+    // toSetRequest() needs the full subtrees to mark every descendant for
+    // deletion: set() only deletes a subtree when the request explicitly
+    // empties it.
+    internal val deletedFullCopies = mutableMapOf<MutableEntityModel, MutableEntityModel>()
 
     fun isDifferent(): Boolean =
         !createModel.isEmpty() || !deleteModel.isEmpty() || !updateModel.isEmpty()
@@ -35,25 +49,28 @@ data class Difference(
      * only on the returned set-request model: itself-created/deleted entities
      * (recorded during difference()) get CREATE/DELETE, entities with update
      * content below get UPDATE, entities with created content below get
-     * UPDATE, and delete-only subtrees get DELETE. Deleted single
-     * (non-composition) fields inside UPDATE and DELETE parents are nulled.
-     * A null value is the deletion marker: validateSet
-     * accepts it and SetDelegates detach the corresponding target field, so
-     * the request both validates and roundtrips. Nulling a value (rather than
-     * detaching the field) is safe during forEach traversal. Associations are
-     * values: updating one replaces the old path completely, and deleting
-     * one detaches the whole field.
+     * UPDATE, and delete-only subtrees get UPDATE when they detach marked
+     * fields (including dropped sets) while DELETE-marked descendants apply
+     * below them, and no aux when they are pure pass-throughs. DELETE aux
+     * is reserved for whole-subtree removals: marking a surviving entity
+     * DELETE would make strict set() fail on its retained content. Deleted
+     * single (non-composition) fields inside UPDATE and DELETE parents are
+     * marked DELETE (their values are irrelevant: marked fields are detached
+     * whatever they carry). Associations are values: updating one replaces
+     * the old path completely, and deleting one detaches the whole field.
      *
-     * Itself-deleted (wholesale) entities are stripped to keys-only: the
-     * delegate removes them whole by key matching, so valued singles (which
-     * the DELETE content contract rejects) and children are redundant. The
-     * stripping runs after the aux-marking traversal since detaching fields
-     * during traversal is unsafe.
+     * Itself-deleted (wholesale) entities are expanded into explicit subtree
+     * deletes: the entity itself and every descendant carry DELETE aux and
+     * key fields are copied for matching. set() only deletes a subtree when
+     * the request explicitly lists it, so the keys-only stripping used in
+     * deleteModel is not enough here. The expansion runs after the
+     * aux-marking traversal since attaching fields during traversal is
+     * unsafe.
      */
     fun toSetRequest(): MutableEntityModel {
         val output = entityFactory(null)
         union(listOf(createModel, deleteModel, updateModel), output)
-        val wholesaleDeleted = mutableSetOf<MutableEntityModel>()
+        val wholesaleDeleted = mutableListOf<Pair<MutableEntityModel, MutableEntityModel?>>()
         val visitor = object : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
             override fun visitEntity(entity: EntityModel): TraversalAction {
                 val mutable = entity as? MutableEntityModel ?: return TraversalAction.CONTINUE
@@ -66,48 +83,58 @@ data class Difference(
                 val deleteCorr = deleteModel.findCorrespondingEntity(mutable) as? MutableEntityModel
                 if (deleteCorr != null && deletedEntities.contains(deleteCorr)) {
                     mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
-                    wholesaleDeleted.add(mutable)
+                    wholesaleDeleted.add(mutable to deletedFullCopies[deleteCorr])
                     return TraversalAction.CONTINUE
                 }
                 val updateCorr = updateModel.findCorrespondingEntity(mutable) as? MutableEntityModel
                 if (updateCorr != null && !updateCorr.isEmpty()) {
                     mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
-                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                    markDeletedFieldsIn(mutable, createCorr, deleteCorr, updateCorr)
                     return TraversalAction.CONTINUE
                 }
                 // Ancestors with created content anywhere below stay UPDATE so
                 // valued creates merge via the delegate.
                 if (createCorr != null && !createCorr.isEmpty()) {
                     mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
-                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                    markDeletedFieldsIn(mutable, createCorr, deleteCorr, updateCorr)
                     return TraversalAction.CONTINUE
                 }
-                // Delete-only subtrees are marked DELETE with null markers.
-                // The correspondence models are subtree-aware (content below
-                // propagates up), so a DELETE ancestor never has update or
-                // create content below it and every descendant with delete
-                // content carries DELETE as well. Shells are retained since
-                // neither set() nor delete() prunes.
+                // Delete-only subtrees are merged, never whole-removed: only
+                // itself-deleted (wholesale) entities carry DELETE aux (marked
+                // above). A partial entity survives in the new tree, so it is
+                // marked UPDATE when it has fields to detach (null markers,
+                // including dropped sets) and left unmarked when it is a pure
+                // pass-through: its descendants carry their own aux. Marking
+                // a surviving entity DELETE would make strict set() mistake
+                // it for a whole-subtree delete and fail on the retained
+                // content. The correspondence models are subtree-aware
+                // (content below propagates up), so a marked ancestor here
+                // never has update or create content below it.
                 if (deleteCorr != null && !deleteCorr.isEmpty()) {
-                    mutable.setAux(SET_AUX_NAME, SetAux.DELETE)
-                    nullDeletedSinglesIn(mutable, createCorr, deleteCorr, updateCorr)
+                    if (hasDetachableDeleteContent(mutable, createCorr, deleteCorr, updateCorr)) {
+                        mutable.setAux(SET_AUX_NAME, SetAux.UPDATE)
+                        markDeletedFieldsIn(mutable, createCorr, deleteCorr, updateCorr)
+                    }
                 }
                 return TraversalAction.CONTINUE
             }
         }
         forEach(output, visitor, false)
-        wholesaleDeleted.forEach { stripToKeys(it) }
+        wholesaleDeleted.forEach { (outputEntity, fullCopy) ->
+            if (fullCopy != null) expandExplicitDelete(outputEntity, fullCopy)
+            else stripToKeys(outputEntity)
+        }
         return output
     }
 
     /**
-     * Returns a copy of the delete model annotated as a DELETE set-request:
-     * every entity carries DELETE, valued non-key singles are nulled into
-     * field-deletion markers, and wholesale-deleted entities are stripped to
-     * keys-only. The result passes [validateSet] (except for members of
-     * sub_tree-granularity sets retained with composition deletions, which
-     * set-requests cannot express) and applying it with `set()` to the merged
-     * tree removes exactly what [subtract] removes.
+     * Returns a copy of the delete model with every entity marked DELETE:
+     * valued non-key singles are nulled into field-deletion markers (the
+     * shape [delete] consumes directly, since it ignores aux), and
+     * wholesale-deleted entities are stripped to keys-only. This is not a
+     * valid set-request (field deletions need field-level DELETE aux there);
+     * for `set()`, use [toSetRequest], which expands wholesale deletes into
+     * explicit subtree deletes with field-level DELETE aux.
      *
      * An empty delete model yields an empty request with no aux (there is
      * nothing to set).
@@ -145,7 +172,70 @@ data class Difference(
         return output
     }
 
-    private fun nullDeletedSinglesIn(
+    /**
+     * Expands a stripped wholesale-deleted [target] into an explicit subtree
+     * delete using [source] (the full deleted subtree saved during
+     * difference()): every descendant composition entity carries DELETE aux,
+     * key fields are copied for matching, and valued non-key singles
+     * (including associations) are nulled into field-deletion markers so the
+     * target is emptied for the whole removal. Composition-key contents
+     * (identity) are copied whole with no aux. Keyless composition singles
+     * and sets need nothing in the target: keyless compositions have no
+     * identity to match by, and unmarked singles die with the
+     * whole-removed entity. Entities without composition children need no
+     * expansion:
+     * they are already keys-only, which names the entity itself for whole
+     * removal (same-row singles never block).
+     *
+     * The expansion is a [forEach] traversal of [source] with
+     * [ExplicitDeleteExpansionVisitor], which builds the [target] side as it
+     * goes (field values themselves are copied with the `copy` operator).
+     */
+    private fun expandExplicitDelete(target: MutableEntityModel, source: EntityModel) {
+        forEach(source, ExplicitDeleteExpansionVisitor(target), false)
+    }
+
+    /**
+     * Returns true if [outputEntity] has fields that a DELETE aux would
+     * detach: null sets (dropped compositions riding along from the union),
+     * or valued singles that [markDeletedFieldsIn] would mark DELETE. Pure
+     * pass-through entities (only DELETE-marked descendants) return false
+     * and stay unmarked.
+     */
+    private fun hasDetachableDeleteContent(
+        outputEntity: MutableEntityModel,
+        createParent: MutableEntityModel?,
+        deleteParent: MutableEntityModel?,
+        updateParent: MutableEntityModel?
+    ): Boolean {
+        outputEntity.fields.values.forEach { outputField ->
+            if (isKeyField(outputField)) return@forEach
+            if (outputField is SetFieldModel && outputField.isNull) return true
+        }
+        val deleteFieldsParent = deleteParent ?: return false
+        // Mirror markDeletedFieldsIn: a valued single present in the delete
+        // model but in neither create nor update models is marked DELETE and
+        // needs a marked parent to detach it.
+        return outputEntity.fields.keys.any { fieldName ->
+            val outputField = outputEntity.getField(fieldName) as? MutableSingleFieldModel ?: return@any false
+            if (isKeyField(outputField) || isCompositionField(outputField)) return@any false
+            if (outputField.value == null) return@any false
+            val inDelete = deleteFieldsParent.getField(fieldName) != null
+            val inCreate = createParent?.getField(fieldName) != null
+            val inUpdate = updateParent?.getField(fieldName) != null
+            inDelete && !inCreate && !inUpdate
+        }
+    }
+
+    /**
+     * Marks DELETE aux on the deleted fields of [outputEntity]: non-key,
+     * non-composition singles (including associations) present in the delete
+     * model but in neither create nor update models, and null (dropped)
+     * sets. Values are kept as-is: marked fields are detached whatever they
+     * carry. Never marks keys (identity) or compositions (deletions of
+     * compositions are expressed via DELETE entities, not marked fields).
+     */
+    private fun markDeletedFieldsIn(
         outputEntity: MutableEntityModel,
         createParent: MutableEntityModel?,
         deleteParent: MutableEntityModel?,
@@ -154,20 +244,161 @@ data class Difference(
         val aux = getSetAux(outputEntity)
         if (aux != SetAux.UPDATE && aux != SetAux.DELETE) return
         val deleteFieldsParent = deleteParent ?: return
-        // Snapshot field names to avoid surprises while nulling values.
+        // Snapshot field names to avoid surprises while marking fields.
         val fieldNames = outputEntity.fields.keys.toList()
         fieldNames.forEach { fieldName ->
-            val outputField = outputEntity.getField(fieldName) as? MutableSingleFieldModel ?: return@forEach
-            // Never null keys or compositions; deletions of compositions are
-            // expressed via DELETE entities, not nulled fields.
-            if (isKeyField(outputField) || isCompositionField(outputField)) return@forEach
-            if (outputField.value == null) return@forEach
+            val outputField = outputEntity.getField(fieldName) as? MutableFieldModel ?: return@forEach
+            if (isKeyField(outputField)) return@forEach
+            // Only dropped (null) sets are marked here; other sets and
+            // single compositions are handled via their members and entities.
+            if (outputField is SetFieldModel) {
+                if (!outputField.isNull) return@forEach
+            } else if (isCompositionField(outputField)) return@forEach
             val inDelete = deleteFieldsParent.getField(fieldName) != null
             val inCreate = createParent?.getField(fieldName) != null
             val inUpdate = updateParent?.getField(fieldName) != null
-            if (inDelete && !inCreate && !inUpdate) outputField.setValue(null)
+            if (inDelete && !inCreate && !inUpdate) outputField.setAux(SET_AUX_NAME, SetAux.DELETE)
         }
     }
+}
+
+/**
+ * Builds an explicit subtree delete into a stripped wholesale-deleted target
+ * while traversing the full deleted source subtree with `forEach` (see
+ * `Difference#toSetRequest`). The target side mirrors the `copy` operator's
+ * visitor: target counterparts are pushed when visited and popped when left,
+ * so composition members are created bottom-up with keys and DELETE aux.
+ * Singles need nothing in the target (unmarked singles die with the
+ * whole-removed entity); field values themselves are copied with the `copy`
+ * operator where identity must be preserved.
+ */
+private class ExplicitDeleteExpansionVisitor(
+    private val targetRoot: MutableEntityModel
+) : AbstractLeader1ModelVisitor<TraversalAction>(TraversalAction.CONTINUE) {
+    private val targetStack = ArrayDeque<MutableElementModel>()
+
+    override fun visitEntity(entity: EntityModel): TraversalAction {
+        val target = if (targetStack.isEmpty()) targetRoot
+        else {
+            // Composition members are matched by keys: copy the keys for
+            // matching and mark DELETE so set() removes them whole once the
+            // listed deletions empty them.
+            val newMember = targetStack.first().getOrNewValue() as MutableEntityModel
+            copyKeys(entity, newMember)
+            newMember.setAux(SET_AUX_NAME, SetAux.DELETE)
+            newMember
+        }
+        targetStack.addFirst(target)
+        // Entities without composition children need no expansion: they are
+        // already keys-only, which names the entity itself for whole removal.
+        if (!hasCompositionChildren(entity)) return TraversalAction.ABORT_SUB_TREE
+        return TraversalAction.CONTINUE
+    }
+
+    override fun leaveEntity(entity: EntityModel) {
+        val target = targetStack.removeFirst() as MutableEntityModel
+        // NOTE: entities are added to set-fields only after the entity has
+        // key fields (copied in visitEntity above).
+        val targetParent = targetStack.firstOrNull() ?: return
+        if (targetParent.elementType == ModelElementType.SET_FIELD)
+            (targetParent as MutableSetFieldModel).addValue(target)
+    }
+
+    override fun visitSingleField(field: SingleFieldModel): TraversalAction {
+        val targetParent = targetStack.first() as MutableEntityModel
+        if (isKeyField(field)) {
+            // Keys are identity (already copied in visitEntity): push a dummy
+            // so leave pops symmetrically without touching the target.
+            targetStack.addFirst(targetParent)
+            return TraversalAction.ABORT_SUB_TREE
+        }
+        val value = field.value
+        if (value is EntityModel && isCompositionKey(value)) {
+            // Composition-key contents are identity: copy whole with no aux.
+            copy(field, targetParent.getOrNewField(getFieldName(field)))
+            targetStack.addFirst(targetParent)
+            return TraversalAction.ABORT_SUB_TREE
+        }
+        if (value is EntityModel && isCompositionField(field) &&
+            value.fields.values.any { isKeyField(it) }
+        ) {
+            // A keyed composition value is expanded as its own entity:
+            // its counterpart is created in visitEntity on the way down.
+            targetStack.addFirst(targetParent.getOrNewField(getFieldName(field)))
+            return TraversalAction.CONTINUE
+        }
+        if (value is EntityModel && isCompositionField(field)) {
+            // A keyless composition value has no identity to match by: mark
+            // the field itself for deletion so the whole field is detached.
+            targetParent.getOrNewField(getFieldName(field)).setAux(SET_AUX_NAME, SetAux.DELETE)
+        }
+        // Anything else needs nothing in the target: valued or null singles
+        // are irrelevant (unmarked singles die with the whole-removed
+        // entity). Push a dummy so leave pops symmetrically.
+        targetStack.addFirst(targetParent)
+        return TraversalAction.ABORT_SUB_TREE
+    }
+
+    override fun leaveSingleField(field: SingleFieldModel) {
+        targetStack.removeFirst()
+    }
+
+    override fun visitSetField(field: SetFieldModel): TraversalAction {
+        val targetParent = targetStack.first() as MutableEntityModel
+        if (isKeyField(field)) {
+            // Keys are identity: push a dummy so leave pops symmetrically
+            // without touching the target.
+            targetStack.addFirst(targetParent)
+            return TraversalAction.ABORT_SUB_TREE
+        }
+        if (!field.isNull) {
+            val firstMember = field.values.firstOrNull() as? EntityModel
+            if (firstMember != null && firstMember.fields.values.any { isKeyField(it) }) {
+                // Keyed members are expanded one by one: member counterparts are
+                // created in visitEntity on the way down.
+                targetStack.addFirst(targetParent.getOrNewField(getFieldName(field)) as MutableSetFieldModel)
+                return TraversalAction.CONTINUE
+            }
+        }
+        // Anything else drops the whole set: null sets, and sets whose
+        // members have no identity to match by, are marked on the field
+        // itself so the whole field is detached. Non-entity members carry
+        // no deletable identity. Push a dummy so leave pops symmetrically.
+        targetParent.getOrNewField(getFieldName(field)).setAux(SET_AUX_NAME, SetAux.DELETE)
+        targetStack.addFirst(targetParent)
+        return TraversalAction.ABORT_SUB_TREE
+    }
+
+    override fun leaveSetField(field: SetFieldModel) {
+        targetStack.removeFirst()
+    }
+
+    // Helpers
+
+    private fun copyKeys(source: EntityModel, target: MutableEntityModel) {
+        source.fields.values.forEach { keyField ->
+            if (isKeyField(keyField)) copy(keyField, target.getOrNewField(getFieldName(keyField)))
+        }
+    }
+
+    /**
+     * Returns true if [source] holds composition children: single
+     * compositions with entity values or non-null sets holding member
+     * entities. Only such entities need explicit expansion; childless
+     * entities are already keys-only, which names them whole.
+     */
+    private fun hasCompositionChildren(source: EntityModel): Boolean =
+        source.fields.values.any { field ->
+            if (isKeyField(field)) false
+            else when (field) {
+                is SingleFieldModel -> {
+                    val value = field.value
+                    value is EntityModel && !isCompositionKey(value)
+                }
+                is SetFieldModel -> !field.isNull && field.values.any { it is EntityModel }
+                else -> false
+            }
+        }
 }
 
 fun newDifference(entityFactory: EntityFactory): Difference {
@@ -231,8 +462,16 @@ private class DifferenceVisitor(
             // Strip wholesale-deleted entities to keys-only at the source so
             // that delete() removes them whole without annotation (keys are
             // needed for matching; values would only specify field-level
-            // removal and retain shells).
-            (deleteEntity as? MutableEntityModel)?.let { stripToKeys(it) }
+            // removal and retain shells). The full subtree is saved first so
+            // that toSetRequest() can expand the stripped entity into an
+            // explicit subtree delete (set() only deletes explicitly emptied
+            // subtrees).
+            (deleteEntity as? MutableEntityModel)?.let {
+                val fullCopy = MutableEntityModel(it.meta, null)
+                copy(checkNotNull(oldEntity), fullCopy)
+                stripToKeys(it)
+                output.deletedFullCopies[it] = fullCopy
+            }
             collectEntities(deleteEntity, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE
         }
@@ -384,9 +623,15 @@ private class DifferenceVisitor(
             }
             copy(oldNonNullField, deleteField)
             // Strip wholesale-dropped single fields to keys-only (or empty)
-            // so that delete() removes them whole without annotation.
+            // so that delete() removes them whole without annotation. The
+            // full value is saved first for toSetRequest() explicit expansion.
             (deleteField as? MutableSingleFieldModel)?.value?.let { value ->
-                if (value is MutableEntityModel && !isCompositionKey(value)) stripToKeys(value)
+                if (value is MutableEntityModel && !isCompositionKey(value)) {
+                    val fullCopy = MutableEntityModel(value.meta, null)
+                    copy(value, fullCopy)
+                    stripToKeys(value)
+                    output.deletedFullCopies[value] = fullCopy
+                }
             }
             collectEntities(deleteField, output.deletedEntities)
             return TraversalAction.ABORT_SUB_TREE

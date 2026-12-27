@@ -98,7 +98,7 @@ class SubtractProperties {
     }
 
     @Test
-    fun `set with annotated delete model equals subtract of delete model`() = runTest {
+    fun `set with explicit delete request equals subtract of delete model`() = runTest {
         checkAll(
             iterations = 20,
             addressBookTrees(),
@@ -119,10 +119,12 @@ class SubtractProperties {
             assertTrue(equals(viaSubtract, expected))
             assertTrue(equals(expected, viaSubtract))
 
-            // A DELETE-annotated delete model must achieve the same result
-            // through set().
-            val viaSet = copyOf(merged)
-            val setResponse = set(forward.annotateDeleteModel(), InMemorySetDelegate(viaSet), null)
+            // Strict set() only deletes a subtree when the request explicitly
+            // empties it, so the set() side uses the explicit delete expansion
+            // (toSetRequest): the keys-only annotated shape is the executable
+            // shape for delete(), not set().
+            val viaSet = copyOf(old)
+            val setResponse = set(forward.toSetRequest(), InMemorySetDelegate(viaSet), null)
             assertTrue(setResponse.isOk(), "set() failed: $setResponse")
             assertTrue(equals(viaSet, new))
             assertTrue(equals(new, viaSet))

@@ -12,10 +12,11 @@ import kotlin.test.assertEquals
 /**
  * Validate the DELETE content contract for set-requests.
  *
- * An entity under an active DELETE may contain only keys, null-valued single
- * fields (field-deletion markers), and DELETE-marked composition children.
- * Valued non-key singles are rejected. Field-existence (required,
- * exists_if) is never verified under DELETE.
+ * An entity under an active DELETE may contain keys, DELETE-marked fields
+ * (values are irrelevant), and DELETE-marked composition children. Any
+ * other non-key single — valued or null — is rejected: without field-level
+ * DELETE aux its intent is ambiguous. Field-existence (required, exists_if)
+ * is never verified under DELETE.
  */
 class ValidateSetDeleteFieldExistenceTests {
     // region Missing exists_if fields
@@ -28,7 +29,9 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null
             |    }
             |  ],
@@ -40,6 +43,7 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null
             |    }
             |  ]
@@ -64,6 +68,7 @@ class ValidateSetDeleteFieldExistenceTests {
             |        {
             |          "set_": "delete",
             |          "id": "05ade278-4b44-43da-a0cc-14463854e397",
+            |          "relationship__set_": "delete",
             |          "relationship": null
             |        }
             |      ]
@@ -94,7 +99,9 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null,
+            |      "is_coastal_city__set_": "delete",
             |      "is_coastal_city": null
             |    }
             |  ]
@@ -119,8 +126,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null,
+            |      "is_coastal_city__set_": "delete",
             |      "is_coastal_city": null,
+            |      "water_body_name__set_": "delete",
             |      "water_body_name": null
             |    }
             |  ]
@@ -141,8 +151,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null
             |    }
             |  ]
@@ -163,9 +176,13 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
+            |      "hero_name__set_": "delete",
             |      "hero_name": null
             |    }
             |  ]
@@ -186,8 +203,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
             |      "hero_details": {
             |        "set_": "delete"
@@ -211,12 +231,17 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
             |      "hero_details": {
             |        "set_": "delete",
+            |        "strengths__set_": "delete",
             |        "strengths": null,
+            |        "weaknesses__set_": "delete",
             |        "weaknesses": null
             |      }
             |    }
@@ -246,8 +271,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null,
+            |      "is_coastal_city__set_": "delete",
             |      "is_coastal_city": null,
+            |      "water_body_name__set_": "delete",
             |      "water_body_name": null
             |    }
             |  ]
@@ -272,7 +300,9 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null,
+            |      "is_coastal_city__set_": "delete",
             |      "is_coastal_city": null
             |    }
             |  ]
@@ -293,9 +323,13 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
+            |      "hero_name__set_": "delete",
             |      "hero_name": null
             |    }
             |  ]
@@ -316,8 +350,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null
             |    }
             |  ]
@@ -338,12 +375,17 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
             |      "hero_details": {
             |        "set_": "delete",
+            |        "strengths__set_": "delete",
             |        "strengths": null,
+            |        "weaknesses__set_": "delete",
             |        "weaknesses": null
             |      }
             |    }
@@ -365,8 +407,11 @@ class ValidateSetDeleteFieldExistenceTests {
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name__set_": "delete",
             |      "first_name": null,
+            |      "last_name__set_": "delete",
             |      "last_name": null,
+            |      "is_hero__set_": "delete",
             |      "is_hero": null,
             |      "hero_details": {
             |        "set_": "delete"
@@ -384,10 +429,38 @@ class ValidateSetDeleteFieldExistenceTests {
 
     // endregion
 
-    // region Valued non-key singles under DELETE
+    // region Marked and unmarked non-key singles under DELETE
 
     @Test
-    fun `validateSet() must return errors if a delete-request contains a valued single field`() {
+    fun `validateSet() must not return errors if a delete-request contains valued single fields with delete aux`() {
+        // Marked valued singles are detached whatever they carry.
+        val modelJson = """
+            |{
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "first_name": "Clark",
+            |      "first_name__set_": "delete",
+            |      "last_name": "Kent",
+            |      "last_name__set_": "delete"
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        val model = getModel(modelJson)
+
+        val expectedErrors = emptyList<String>()
+        val actualErrors = validateSet(model)
+        assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
+    }
+
+    @Test
+    fun `validateSet() must return errors if a delete-request contains unmarked single fields`() {
+        // Singles without field-level DELETE aux are rejected whether valued
+        // or null: without the marker their intent is ambiguous, and a bare
+        // null in particular indicates a request written against the old
+        // null-marker rule.
         val modelJson = """
             |{
             |  "persons": [
@@ -403,25 +476,28 @@ class ValidateSetDeleteFieldExistenceTests {
         val model = getModel(modelJson)
 
         val expectedErrors = listOf(
-            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/first_name: field must be null in a delete-request"
+            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/first_name: field must be marked `delete` in a delete-request",
+            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/last_name: field must be marked `delete` in a delete-request"
         )
         val actualErrors = validateSet(model)
         assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
     }
 
     @Test
-    fun `validateSet() must return errors if a delete-request contains a valued enumeration field`() {
+    fun `validateSet() must not return errors if a delete-request contains a valued enumeration field`() {
         val modelJson = """
             |{
             |  "persons": [
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": null,
+            |      "first_name__set_": "delete",
+            |      "first_name": "Clark",
             |      "relations": [
             |        {
             |          "set_": "delete",
             |          "id": "05ade278-4b44-43da-a0cc-14463854e397",
+            |          "relationship__set_": "delete",
             |          "relationship": "colleague"
             |        }
             |      ]
@@ -431,21 +507,20 @@ class ValidateSetDeleteFieldExistenceTests {
         """.trimMargin()
         val model = getModel(modelJson)
 
-        val expectedErrors = listOf(
-            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/relations/05ade278-4b44-43da-a0cc-14463854e397/relationship: field must be null in a delete-request"
-        )
+        val expectedErrors = emptyList<String>()
         val actualErrors = validateSet(model)
         assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
     }
 
     @Test
-    fun `validateSet() must return errors if a delete-request contains a valued association field`() {
+    fun `validateSet() must not return errors if a delete-request contains a valued association field`() {
         val modelJson = """
             |{
             |  "persons": [
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
+            |      "group__set_": "delete",
             |      "group": {
             |        "groups": [
             |          {
@@ -459,8 +534,30 @@ class ValidateSetDeleteFieldExistenceTests {
         """.trimMargin()
         val model = getModel(modelJson)
 
+        val expectedErrors = emptyList<String>()
+        val actualErrors = validateSet(model)
+        assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
+    }
+
+    @Test
+    fun `validateSet() must return errors if a delete-request contains a key field with delete aux`() {
+        // Keys are identity and are never removed, so marking one for
+        // deletion is rejected.
+        val modelJson = """
+            |{
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id__set_": "delete",
+            |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f"
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        val model = getModel(modelJson)
+
         val expectedErrors = listOf(
-            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/group: field must be null in a delete-request"
+            "/persons/cc477201-48ec-4367-83a4-7fdbd92f8a6f/id: key field must not carry set_ aux"
         )
         val actualErrors = validateSet(model)
         assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
@@ -480,6 +577,7 @@ class ValidateSetDeleteFieldExistenceTests {
             |        "state": "CA",
             |        "country": "USA"
             |      },
+            |      "info__set_": "delete",
             |      "info": null
             |    }
             |  ]

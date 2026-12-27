@@ -44,6 +44,8 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must not return errors for non-composition-field elements that have set_ aux`() {
+        // Field-level aux counts as something to set, so a request with only
+        // field-level aux is complete without entity-level aux.
         val modelJson = """
             |{
             |  "name__set_": "update",
@@ -73,7 +75,7 @@ class ValidateSetAuxTests {
             entity = model
         )
 
-        val expectedErrors = listOf("/: set_ aux not attached to any composition field or entity")
+        val expectedErrors = emptyList<String>()
         val actualErrors = validateSet(model)
         assertEquals(expectedErrors.joinToString("\n"), actualErrors.joinToString("\n"))
     }
@@ -123,21 +125,25 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must return errors if entities in a delete sub-tree do not have a set_ aux`() {
-        // Singles are nulled so that only the aux-placement errors below are
-        // reported (valued singles are rejected by the DELETE content
-        // contract).
+        // Singles carry field-level DELETE aux so that only the aux-placement
+        // errors below are reported (bare nulls are rejected by the DELETE
+        // content contract).
         val modelJson = """
             |{
             |  "set_": "delete",
             |  "settings": {
-            |    "last_name_first": null,
-            |    "encrypt_hero_name": null
+            |    "last_name_first__set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false
             |  },
             |  "persons": [
             |    {
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": null,
-            |      "last_name": null
+            |      "first_name__set_": "delete",
+            |      "first_name": "Clark",
+            |      "last_name__set_": "delete",
+            |      "last_name": "Kent"
             |    },
             |    {
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd"
@@ -163,23 +169,27 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must return errors if a delete sub-tree contains non-delete set_ aux`() {
-        // The persons member without aux is nulled so that only the
-        // aux-placement errors below are reported (valued singles are
-        // rejected by the DELETE content contract).
+        // The persons member without aux carries field-level DELETE aux so
+        // that only the aux-placement errors below are reported (bare nulls
+        // are rejected by the DELETE content contract).
         val modelJson = """
             |{
             |  "set_": "delete",
             |  "settings__set_": "update",
             |  "settings": {
-            |    "last_name_first": null,
-            |    "encrypt_hero_name": null
+            |    "last_name_first__set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false
             |  },
             |  "persons__set_": "create",
             |  "persons": [
             |    {
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": null,
-            |      "last_name": null
+            |      "first_name__set_": "delete",
+            |      "first_name": "Clark",
+            |      "last_name__set_": "delete",
+            |      "last_name": "Kent"
             |    },
             |    {
             |      "set_": "create",
@@ -208,22 +218,27 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must not return errors if a delete sub-tree contains only delete entities`() {
-        // Singles are nulled per the DELETE content contract (only keys,
-        // null-valued singles, and DELETE-marked composition children).
+        // Singles carry field-level DELETE aux per the DELETE content
+        // contract (only keys, DELETE-marked fields, and DELETE-marked
+        // composition children). Values are irrelevant and are ignored.
         val modelJson = """
             |{
             |  "set_": "delete",
             |  "settings": {
             |    "set_": "delete",
-            |    "last_name_first": null,
-            |    "encrypt_hero_name": null
+            |    "last_name_first__set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false
             |  },
             |  "persons": [
             |    {
             |      "set_": "delete",
             |      "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f",
-            |      "first_name": null,
-            |      "last_name": null
+            |      "first_name__set_": "delete",
+            |      "first_name": "Clark",
+            |      "last_name__set_": "delete",
+            |      "last_name": "Kent"
             |    },
             |    {
             |      "set_": "delete",
@@ -288,9 +303,9 @@ class ValidateSetAuxTests {
 
     @Test
     fun `validateSet() must not return errors if a sub-tree-granularity sub-tree has set_ aux only at the root`() {
-        // The DELETE member carries only keys and nulls per the DELETE
-        // content contract; its empty aux-less child is allowed under
-        // sub_tree granularity.
+        // The DELETE member carries only keys and field-level DELETE aux per
+        // the DELETE content contract; its empty aux-less child is allowed
+        // under sub_tree granularity.
         val modelJson = """
             |{
             |  "sub_tree_persons": [
@@ -308,7 +323,8 @@ class ValidateSetAuxTests {
             |    {
             |      "set_": "delete",
             |      "id": "a8aacf55-7810-4b43-afe5-4344f25435fd",
-            |      "is_hero": null,
+            |      "is_hero__set_": "delete",
+            |      "is_hero": false,
             |      "hero_details": {
             |      }
             |    }

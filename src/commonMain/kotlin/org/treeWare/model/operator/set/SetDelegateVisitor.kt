@@ -3,6 +3,7 @@ package org.treeWare.model.operator.set
 import org.treeWare.metaModel.FieldType
 import org.treeWare.model.core.*
 import org.treeWare.model.operator.*
+import org.treeWare.model.operator.set.aux.SetAux
 import org.treeWare.model.operator.set.aux.SetAuxStack
 import org.treeWare.model.operator.set.aux.getSetAux
 import org.treeWare.model.traversal.AbstractLeader1ModelVisitor
@@ -40,10 +41,14 @@ class SetDelegateVisitor(
 
         val setAuxError = setAuxStack.push(getSetAux(leaderEntity1))
         assertInDevMode(setAuxError == null)
-        val activeSetAux = setAuxStack.peekActive() ?: return TraversalAction.CONTINUE
-
         val keys = modelPathStack.peekKeys()
         val (associations, other) = getNonKeys(leaderEntity1)
+        // An entity without its own aux still reaches the delegate when it
+        // carries field-level deletes: it is merged as an update that
+        // detaches the marked fields while retaining the rest.
+        val activeSetAux = setAuxStack.peekActive()
+            ?: if (hasDeleteMarkedFields(associations, other)) SetAux.UPDATE
+            else return TraversalAction.CONTINUE
         val delegateResponse = setDelegate.setEntity(
             activeSetAux,
             leaderEntity1,
@@ -101,6 +106,10 @@ class SetDelegateVisitor(
         forEach(entity, visitor, false)
         return NonKeys(visitor.associations, visitor.other)
     }
+
+    private fun hasDeleteMarkedFields(associations: List<FieldModel>, other: List<FieldModel>): Boolean =
+        associations.any { getSetAux(it) == SetAux.DELETE } ||
+            other.any { getSetAux(it) == SetAux.DELETE }
 }
 
 /** Contains associations and non-composition/non-association fields. */
@@ -143,9 +152,9 @@ private class NonKeysVisitor(
     }
 
     override fun visitSetField(leaderField1: SetFieldModel): TraversalAction {
-        // Nulled sets are deletion markers handled by the delegate at the
-        // parent-entity level (there are no members to visit).
-        if (leaderField1.isNull) other.add(leaderField1)
+        // Nulled sets and sets marked DELETE are handled by the delegate at
+        // the parent-entity level (there are no members to visit).
+        if (leaderField1.isNull || getSetAux(leaderField1) == SetAux.DELETE) other.add(leaderField1)
         return TraversalAction.ABORT_SUB_TREE
     }
 }
