@@ -29,16 +29,25 @@ entity as a table row in the DB. The delegate returns any errors that it runs in
 # DELETE semantics
 
 `SetRequestValidationVisitor` enforces the deletion content contract: under an active `delete`, entities may contain
-only keys, `null`-valued single or set fields (field-deletion markers), and `delete`-marked composition children.
-Valued non-key singles are rejected; composition-key contents are exempt as identity.
+only keys, `delete`-marked fields (values are irrelevant), and `delete`-marked composition children. Any other
+non-key single — valued or `null` — without field-level `delete` aux is rejected as ambiguous. Keys carrying aux
+are rejected; composition-key contents are exempt as identity.
+Field-level aux counts as something to set, so entities without their own aux still reach the delegate when they
+carry marked fields (merged as an update that detaches the marked fields).
 
-`InMemorySetDelegate` mirrors `delete()`: a keys-only (or empty) `delete` request removes the whole entity, and any
-other `delete` request detaches only its `null`-marked fields — single or set — (non-null composition children are
-handled by their own `setEntity` calls), retaining the shell — nothing is ever pruned. An empty root `delete` request
-wipes the tree; any other root `delete` only detaches its `null` markers. `set()` with a `delete`-annotated request
-therefore achieves the same result as `delete()` on the same fields (property-tested). `permitSet()` preserves `null`
-markers through RBAC filtering. `SetDelegate` implementations in other repositories still need the no-prune
-field-level follow-up.
+`InMemorySetDelegate` buffers `delete` requests and applies them bottoms-up in `end()`: a keys-only (or empty)
+`delete` request names the entity itself for whole removal but fails when stored composition content remains that
+the request does not list; any other `delete` request detaches its `delete`-marked fields — single, set, or
+association — (non-null composition children are handled by their own buffered deletes), then removes the entity
+whole, failing when composition content remains that the request did not list. Unmarked singles die with the
+removed entity. A keyless entity has no identity to match by, so it is removed whole unconditionally. The root
+follows the same explicit-emptiness rule as any other subtree: an empty root `delete` names
+the tree itself and empties it only when the stored tree holds no composition content (failing otherwise), while any
+other root `delete` detaches its marked fields and applies its `delete`-marked composition children bottom-up,
+failing when composition content remains that the request did not list and succeeding otherwise
+(the root itself is never removed). `Difference#toSetRequest()` expands wholesale deletes into this explicit shape,
+so the set-vs-delete round-trip holds (property-tested). `permitSet()` preserves field-level `delete`
+markers through RBAC filtering.
 
 # delete() operator
 

@@ -34,14 +34,18 @@ keys-only entities whole-remove and `null` markers detach.
 `toSetRequest()` combines the three models into a validated set-request:
 itself-created entities get `create`, and entities with update or created
 content below get `update`, while delete-only subtrees get `delete` (their
-valued singles are nulled into field-deletion markers and their null sets
-detach whole fields). Since neither `set()` nor `delete()` prunes,
-delete-only `delete` ancestors retain their shells, so the round-trip holds
-even for retained-empty pairs. `annotateDeleteModel()` exposes the delete
-side on its own: every entity in the delete model marked `delete` (valued
-singles nulled; already-stripped and `null` shapes pass through unchanged).
-Applying either result with `set()` removes exactly what `delete()` removes
-on the same inputs (property-tested with no ambiguity filter); `subtract()`
+deleted singles carry field-level `delete` aux and their null sets
+are marked for detachment). Wholesale-deleted entities are expanded into
+explicit subtree deletes using full copies saved during `difference()`: every
+descendant carries `delete` and keys are copied for matching, while
+keyless compositions mark their field instead (they have no identity to
+match by) and childless entities stay keys-only. Values are never nulled:
+marked fields are detached whatever they carry, and unmarked singles die
+with the whole-removed entity. `annotateDeleteModel()` exposes the delete
+side on its own for `delete()`, which ignores aux: every entity in the
+delete model marked `delete` (valued singles nulled; already-stripped and
+`null` shapes pass through unchanged), keeping the executable shapes
+`delete()` consumes directly. It is not a valid set-request. `subtract()`
 agrees except that it prunes emptied shells (its conformance properties
 compare against the canonicalized tree instead of skipping ambiguous
 pairs).

@@ -5,15 +5,13 @@ import org.treeWare.model.assertMatchesJson
 import org.treeWare.model.assertMatchesJsonString
 import org.treeWare.model.copyOf
 import org.treeWare.model.core.EntityModel
-import org.treeWare.model.core.SetFieldModel
-import org.treeWare.model.core.SingleFieldModel
-import org.treeWare.model.core.getCollectionField
 import org.treeWare.model.decodeJsonStringIntoEntity
 import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.encoder.MultiAuxEncoder
 import org.treeWare.model.stripForComparison
 import org.treeWare.model.operator.set.InMemorySetDelegate
-import org.treeWare.model.operator.set.aux.SetAux
+import org.treeWare.model.operator.set.aux.SET_AUX_NAME
+import org.treeWare.model.operator.set.aux.SetAuxEncoder
 import org.treeWare.model.operator.set.aux.getSetAux
 import org.treeWare.util.readFile
 import kotlin.test.Test
@@ -22,6 +20,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+private val setAuxEncoder = MultiAuxEncoder(SET_AUX_NAME to SetAuxEncoder())
 
 class DifferenceTests {
     // region Primitive single-fields
@@ -1136,7 +1136,7 @@ class DifferenceTests {
     // region toSetRequest and annotateDeleteModel
 
     @Test
-    fun `toSetRequest must strip wholesale-deleted members to keys-only`() {
+    fun `toSetRequest must keep childless wholesale-deleted members keys-only`() {
         val oldModel = addressBookRootEntityFactory(null)
         decodeJsonStringIntoEntity(
             """{
@@ -1172,13 +1172,149 @@ class DifferenceTests {
         )
 
         val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
-        val persons = getCollectionField(request, "persons") as SetFieldModel
-        assertEquals(1, persons.values.size)
-        val member = persons.values.first() as EntityModel
-        assertEquals(SetAux.DELETE, getSetAux(member))
-        // Keys-only: valued singles would violate the DELETE content contract
-        // and children are redundant for whole removal by key matching.
-        assertEquals(setOf("id"), member.fields.keys)
+        // Childless members need no expansion: keys-only names the member
+        // itself for whole removal (same-row singles never block).
+        val expectedJson = """
+            {
+              "persons": [
+                {
+                  "set_": "delete",
+                  "id": "cc477201-48ec-4367-83a4-7fdbd92f8a6f"
+                }
+              ]
+            }
+        """.trimIndent()
+        assertMatchesJsonString(request, expectedJson, EncodePasswords.NONE, setAuxEncoder)
+        assertTrue(validateSet(request).isEmpty())
+        // The keys-only request round-trips through set(): the member is
+        // removed whole and Lois is retained.
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
+    }
+
+    @Test
+    fun `toSetRequest must expand wholesale-deleted subtrees into explicit deletes`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        // The new tree retains the groups set (now empty): dropping the set
+        // itself would be a null deletion marker, but here the DC member is
+        // wholesale-deleted and must be expanded into an explicit subtree
+        // delete instead.
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "groups": []
+            |}""".trimMargin(),
+            entity = newModel
+        )
+
+        val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+        // Explicit: the sub-group is listed for deletion, so set() can empty
+        // the subtree and remove the group whole. Unmarked singles need no
+        // markers: they die with the whole-removed entity.
+        val expectedJson = """
+            {
+              "groups": [
+                {
+                  "set_": "delete",
+                  "name": "DC",
+                  "sub_groups": [
+                    {
+                      "set_": "delete",
+                      "name": "Superman"
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        assertMatchesJsonString(request, expectedJson, EncodePasswords.NONE, setAuxEncoder)
+        assertTrue(validateSet(request).isEmpty())
+        // The explicit request round-trips through set(): the whole subtree
+        // is removed.
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
+    }
+
+    @Test
+    fun `toSetRequest must leave partial ancestors unmarked so retained siblings survive`() {
+        val oldModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "A",
+            |      "sub_groups": [
+            |        { "name": "B" },
+            |        { "name": "C" }
+            |      ]
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = oldModel
+        )
+        val newModel = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            """{
+            |  "name": "Test Book",
+            |  "groups": [
+            |    {
+            |      "name": "A",
+            |      "sub_groups": [
+            |        { "name": "B" }
+            |      ]
+            |    }
+            |  ]
+            |}""".trimMargin(),
+            entity = newModel
+        )
+
+        // Only C is deleted: A survives, so A must stay unmarked (a DELETE
+        // aux would make strict set() mistake it for a whole-subtree delete
+        // and fail on the retained B).
+        val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
+        val expectedJson = """
+            {
+              "groups": [
+                {
+                  "name": "A",
+                  "sub_groups": [
+                    {
+                      "set_": "delete",
+                      "name": "C"
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        assertMatchesJsonString(request, expectedJson, EncodePasswords.NONE, setAuxEncoder)
+        assertTrue(validateSet(request).isEmpty())
+        val result = copyOf(oldModel)
+        val setResponse = set(request, InMemorySetDelegate(result), null)
+        assertTrue(setResponse.isOk(), "set() failed: $setResponse")
+        assertTrue(equals(newModel, result))
     }
 
     @Test
@@ -1201,10 +1337,18 @@ class DifferenceTests {
         decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
 
         val request = difference(oldModel, newModel, ::addressBookRootEntityFactory).toSetRequest()
-        assertEquals(SetAux.DELETE, getSetAux(request))
-        val persons = request.getField("persons") as SetFieldModel
-        assertTrue(persons.isNull)
-        // The null-marked request validates and detaches the whole field.
+        // The surviving root is merged, not whole-removed: UPDATE aux detaches
+        // the DELETE-marked set while the root shell is retained. DELETE aux
+        // is reserved for whole-subtree removals.
+        val expectedJson = """
+            {
+              "set_": "update",
+              "persons__set_": "delete",
+              "persons": null
+            }
+        """.trimIndent()
+        assertMatchesJsonString(request, expectedJson, EncodePasswords.NONE, setAuxEncoder)
+        // The marked request validates and detaches the whole field.
         assertTrue(validateSet(request).isEmpty())
         val result = copyOf(oldModel)
         val setResponse = set(request, InMemorySetDelegate(result), null)
@@ -1226,15 +1370,22 @@ class DifferenceTests {
         decodeJsonStringIntoEntity("""{ "name": "Test Book" }""", entity = newModel)
 
         val annotated = difference(oldModel, newModel, ::addressBookRootEntityFactory).annotateDeleteModel()
-        assertEquals(SetAux.DELETE, getSetAux(annotated))
-        val lastUpdated = annotated.getField("last_updated") as SingleFieldModel
-        assertNull(lastUpdated.value)
-        assertTrue(validateSet(annotated).isEmpty())
+        val expectedJson = """
+            {
+              "set_": "delete",
+              "last_updated": null
+            }
+        """.trimIndent()
+        assertMatchesJsonString(annotated, expectedJson, EncodePasswords.NONE, setAuxEncoder)
+        // NOTE: the annotated model is delete()'s input shape (delete()
+        // ignores aux), not a valid set-request: bare nulls under DELETE
+        // must carry field-level DELETE aux to validate.
     }
 
     @Test
     fun `toSetRequest output passes validateSet`() {
-        // Wholesale deletes are stripped to keys-only DELETEs.
+        // Wholesale deletes are expanded into explicit subtree DELETEs
+        // (childless members stay keys-only).
         verifyToSetRequestValidates(
             old = """
             |{
@@ -1252,7 +1403,7 @@ class DifferenceTests {
             |  "name": "Test Book"
             |}""".trimMargin()
         )
-        // Wholesale-deleted singles with no keys validate as empty DELETEs.
+        // Wholesale-deleted keyless singles validate as empty DELETEs.
         verifyToSetRequestValidates(
             old = """
             |{
@@ -1267,8 +1418,9 @@ class DifferenceTests {
             |  "name": "Test Book"
             |}""".trimMargin()
         )
-        // Partial deletes validate as UPDATEs with null markers. The updated
-        // condition field is included so exists_if clauses can be evaluated.
+        // Partial deletes validate as UPDATEs with field-level DELETE aux.
+        // The updated condition field is included so exists_if clauses can
+        // be evaluated.
         verifyToSetRequestValidates(
             old = """
             |{

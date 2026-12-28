@@ -9,6 +9,7 @@ import org.treeWare.model.encoder.EncodePasswords
 import org.treeWare.model.operator.ErrorCode
 import org.treeWare.model.operator.Response
 import org.treeWare.model.operator.set
+import org.treeWare.model.operator.validateSet
 import org.treeWare.model.operator.set.aux.SET_AUX_NAME
 import org.treeWare.model.operator.set.aux.SetAuxStateMachine
 import kotlin.test.Test
@@ -367,7 +368,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must remove nested entities but retain the emptied parent`() {
+    fun `delete must remove nested entities and the emptied parent`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -385,9 +386,9 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // The nested sub-group is removed by its own keys-only DELETE, while
-        // the parent is field-level (not keys-only) and its emptied shell is
-        // retained, mirroring delete().
+        // The nested sub-group is removed by its own keys-only DELETE, which
+        // empties the parent, so the parent is removed whole as well: a
+        // subtree is only deleted when the request explicitly empties it.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
@@ -410,12 +411,199 @@ class InMemorySetDelegateTests {
         assertIs<Response.Success>(deleteResponse)
         val expectedJson = """
             |{
+            |  "groups": []
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must fail when a keys-only delete leaves composition children`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
             |  "groups": [
             |    {
             |      "name": "DC",
-            |      "sub_groups": []
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
             |    }
             |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // The sparse keys-only DELETE names the group but does not empty its
+        // subtree, so the delete fails and nothing is deleted (mirroring the
+        // MySQL foreign-key rejection of a parent-row delete with leftover
+        // child rows).
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC"
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertSetError(deleteResponse, "/groups/DC", "has children or source entity")
+        val expectedJson = """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must fail when an explicit delete omits a composition child`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        },
+            |        {
+            |          "name": "Batman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // Superman is listed but Batman is not, so the request does not empty
+        // the subtree and the delete of DC fails. Unlike the MySQL delegate
+        // (which rolls the whole transaction back), the in-memory delegate
+        // has no transaction: Superman's bottoms-up delete is already applied
+        // when DC fails.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "set_": "delete",
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertSetError(deleteResponse, "/groups/DC", "has children or source entity")
+        val expectedJson = """
+            |{
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Batman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must remove the whole subtree when delete is repeated on every entity`() {
+        // The explicit subtree-delete shape (every entity marked `delete`,
+        // keys-only leaves) is accepted by `validateSet`.
+        // Keys-only entities are removed whole, and entities emptied by the
+        // listed deletions are removed whole as well: a subtree is only
+        // deleted when the request explicitly empties it. Unlike `delete()`,
+        // which retains shells, `set()` removes fully-emptied entities.
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "persons": [
+            |    {
+            |      "id": "$CLARK_ID",
+            |      "first_name": "Clark",
+            |      "last_name": "Kent"
+            |    }
+            |  ],
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        val requestJson = """
+            |{
+            |  "set_": "delete",
+            |  "persons": [
+            |    {
+            |      "set_": "delete",
+            |      "id": "$CLARK_ID"
+            |    }
+            |  ],
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "set_": "delete",
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        val request = addressBookRootEntityFactory(null)
+        decodeJsonStringIntoEntity(
+            requestJson,
+            multiAuxDecodingStateMachineFactory = auxDecodingFactory,
+            entity = request
+        )
+        assertTrue(validateSet(request).isEmpty(), "Explicit subtree delete must be valid")
+        val deleteResponse = set(request, InMemorySetDelegate(inMemoryRoot), null)
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "persons": [],
+            |  "groups": []
             |}
         """.trimMargin()
         assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
@@ -437,7 +625,149 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must detach only null-valued root singles`() {
+    fun `delete must fail when an empty root delete leaves composition children`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // Like any other subtree, the root is only emptied when the request
+        // explicitly empties it: a bare empty root delete names the tree
+        // itself but lists nothing, so it fails on the leftover composition
+        // content instead of wiping the tree.
+        val deleteResponse = applySet(inMemoryRoot, """{ "set_": "delete" }""")
+        assertSetError(deleteResponse, "/", "has children or source entity")
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must wipe the root only when the request explicitly empties all compositions`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "groups": [
+            |    {
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // Every stored composition is listed for deletion bottom-up and the
+        // stored single is marked for deletion, so the request explicitly
+        // empties the tree: the delete succeeds and only the never-removed
+        // root shell remains (the emptied set field is retained).
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "set_": "delete",
+            |  "name__set_": "delete",
+            |  "name": "Super Heroes",
+            |  "groups": [
+            |    {
+            |      "set_": "delete",
+            |      "name": "DC",
+            |      "sub_groups": [
+            |        {
+            |          "set_": "delete",
+            |          "name": "Superman"
+            |        }
+            |      ]
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "groups": []
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must retain compositions when a root request only detaches marked singles`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "last_updated": "1587147731",
+            |  "groups": [
+            |    {
+            |      "name": "DC"
+            |    }
+            |  ]
+            |}
+            """.trimMargin()
+        )
+
+        // A request that only marks singles for deletion is a partial field
+        // delete, not a whole-tree claim: it detaches the marked single and
+        // retains the shell along with the unlisted composition content. The
+        // root entity itself carries no aux.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "last_updated__set_": "delete",
+            |  "last_updated": "1587147731"
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes",
+            |  "groups": [
+            |    {
+            |      "name": "DC"
+            |    }
+            |  ]
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must detach only aux-marked root singles`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -447,13 +777,15 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // A null value is the field-deletion marker; other fields stay.
+        // A field-level DELETE aux is the field-deletion marker (the value
+        // is irrelevant); other fields stay. The root entity itself carries
+        // no aux: field-only deletes need no entity marking.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
-            |  "set_": "delete",
-            |  "last_updated": null
+            |  "last_updated__set_": "delete",
+            |  "last_updated": "1587147731"
             |}
             """.trimMargin()
         )
@@ -467,7 +799,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must detach only null-valued singles of a single entity`() {
+    fun `delete must detach only aux-marked singles of a single entity`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -480,15 +812,16 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // Only the nulled field is detached; the request mirrors subtract()
-        // on the same fields.
+        // Only the aux-marked field is detached; the entity itself carries
+        // no aux since the goal is not to delete the entity. The marked
+        // value is irrelevant and is ignored.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "settings": {
-            |    "set_": "delete",
-            |    "encrypt_hero_name": null
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false
             |  }
             |}
             """.trimMargin()
@@ -506,7 +839,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must retain an empty shell when null markers cover the entity`() {
+    fun `delete must retain an empty shell when aux markers cover the entity`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -520,15 +853,17 @@ class InMemorySetDelegateTests {
         )
 
         // Every non-key field is detached, but the emptied shell is retained
-        // (no prune), mirroring delete().
+        // (no prune), mirroring delete(). The entity itself carries no aux
+        // since the goal is not to delete the entity.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "settings": {
-            |    "set_": "delete",
-            |    "last_name_first": null,
-            |    "encrypt_hero_name": null
+            |    "last_name_first__set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false
             |  }
             |}
             """.trimMargin()
@@ -544,7 +879,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must ignore valued singles`() {
+    fun `delete must remove a childless entity emptied by aux markers`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -557,14 +892,57 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // Valued singles are rejected by validateSet in DELETE requests, so
-        // the delegate ignores them (it removes only null markers).
+        // Every non-key single in the entity is marked for deletion, so the
+        // request explicitly empties the childless entity and it is removed
+        // whole. `delete()` retains the shell; only `set()` removes
+        // explicitly emptied entities.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "settings": {
             |    "set_": "delete",
+            |    "last_name_first__set_": "delete",
+            |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
+            |    "encrypt_hero_name": false,
+            |    "background_color__set_": "delete",
+            |    "background_color": "white"
+            |  }
+            |}
+            """.trimMargin()
+        )
+        assertIs<Response.Success>(deleteResponse)
+        val expectedJson = """
+            |{
+            |  "name": "Super Heroes"
+            |}
+        """.trimMargin()
+        assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
+    }
+
+    @Test
+    fun `delete must retain unmarked valued singles`() {
+        val inMemoryRoot = newInMemoryRoot(
+            """
+            |{
+            |  "name": "Super Heroes",
+            |  "settings": {
+            |    "last_name_first": true,
+            |    "encrypt_hero_name": false
+            |  }
+            |}
+            """.trimMargin()
+        )
+
+        // Valued singles without their own DELETE aux are retained: only
+        // marked fields are detached. The entity itself carries no aux since
+        // the goal is not to delete the entity.
+        val deleteResponse = applySet(
+            inMemoryRoot,
+            """
+            |{
+            |  "settings": {
             |    "encrypt_hero_name": false
             |  }
             |}
@@ -584,7 +962,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must ignore valued singles even when covering the entity`() {
+    fun `delete must remove a DELETE-marked entity with marked valued singles`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -597,16 +975,19 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
-        // Valued singles are rejected by validateSet in DELETE requests, so
-        // the delegate ignores them; only keys-only DELETE requests remove
-        // whole entities, so the target is left intact.
+        // Marked valued singles are detached whatever they carry, then the
+        // emptied entity is removed whole. Unmarked singles are rejected by
+        // validateSet under an active DELETE, so every non-key single is
+        // marked here.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "settings": {
             |    "set_": "delete",
+            |    "last_name_first__set_": "delete",
             |    "last_name_first": true,
+            |    "encrypt_hero_name__set_": "delete",
             |    "encrypt_hero_name": false
             |  }
             |}
@@ -615,18 +996,14 @@ class InMemorySetDelegateTests {
         assertIs<Response.Success>(deleteResponse)
         val expectedJson = """
             |{
-            |  "name": "Super Heroes",
-            |  "settings": {
-            |    "last_name_first": true,
-            |    "encrypt_hero_name": false
-            |  }
+            |  "name": "Super Heroes"
             |}
         """.trimMargin()
         assertMatchesJsonString(inMemoryRoot, expectedJson, EncodePasswords.NONE)
     }
 
     @Test
-    fun `delete must detach only null-valued singles of a set member`() {
+    fun `delete must detach only aux-marked singles of a set member`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -641,15 +1018,17 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
+        // The member entity itself carries no aux since the goal is not to
+        // delete the member: only the marked field is detached.
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "persons": [
             |    {
-            |      "set_": "delete",
             |      "id": "$CLARK_ID",
-            |      "first_name": null
+            |      "first_name__set_": "delete",
+            |      "first_name": "Clark"
             |    }
             |  ]
             |}
@@ -670,7 +1049,7 @@ class InMemorySetDelegateTests {
     }
 
     @Test
-    fun `delete must detach a null-valued association`() {
+    fun `delete must detach an aux-marked association`() {
         val inMemoryRoot = newInMemoryRoot(
             """
             |{
@@ -696,15 +1075,23 @@ class InMemorySetDelegateTests {
             """.trimMargin()
         )
 
+        // The member entity itself carries no aux; only the marked
+        // association is detached (its path value is irrelevant).
         val deleteResponse = applySet(
             inMemoryRoot,
             """
             |{
             |  "persons": [
             |    {
-            |      "set_": "delete",
             |      "id": "$CLARK_ID",
-            |      "group": null
+            |      "group__set_": "delete",
+            |      "group": {
+            |        "groups": [
+            |          {
+            |            "name": "DC"
+            |          }
+            |        ]
+            |      }
             |    }
             |  ]
             |}
