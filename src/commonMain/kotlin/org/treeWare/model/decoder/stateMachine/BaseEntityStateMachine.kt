@@ -100,17 +100,26 @@ class BaseEntityStateMachine(
     }
 
     private fun handleObjectEnd(): Boolean {
-        // TODO(deepak-nulu): set aux when found rather than on the way out.
+        // Field aux can precede its target field, so check for it only at the end of the object.
+        var valid = true
         auxStateMachinesMap.forEach { (fieldName, auxStateMachines) ->
+            val field = if (fieldName.isEmpty()) null else base?.getField(fieldName)
             auxStateMachines.forEach { (auxName, auxStateMachine) ->
                 auxStateMachine.getAux()?.also {
-                    if (fieldName.isEmpty()) setAux(auxName, it)
-                    else base?.getField(fieldName)?.setAux(auxName, it)
+                    when {
+                        fieldName.isEmpty() -> setAux(auxName, it)
+                        field != null -> field.setAux(auxName, it)
+                        auxStateMachine.requiresField -> {
+                            errors.add("Cannot attach '$auxName' aux to missing field '$fieldName'")
+                            valid = false
+                        }
+                    }
                 }
             }
         }
         // This state-machine instance gets reused in lists, so clear the map.
         auxStateMachinesMap.clear()
+        if (!valid) return false
         return when (parentCollectionField?.elementType) {
             ModelElementType.SET_FIELD -> base?.let {
                 try {

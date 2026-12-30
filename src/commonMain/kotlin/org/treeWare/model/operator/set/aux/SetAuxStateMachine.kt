@@ -8,6 +8,8 @@ import org.treeWare.util.assertInDevMode
 class SetAuxStateMachine(
     private val stack: DecodingStack
 ) : AuxDecodingStateMachine, AbstractDecodingStateMachine(true) {
+    override val requiresField: Boolean get() = true
+
     private var aux: SetAux? = null
 
     override fun newAux() {
